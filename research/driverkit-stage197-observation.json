@@ -1,0 +1,45 @@
+{
+  "stage": 197,
+  "date": "2026-11-28",
+  "status": "pure_boot_coordinator_linked_and_simulated_not_enabled",
+  "validation": {
+    "exact_legacy_trace": true,
+    "firmware_frames": 212,
+    "bb_writes": 174,
+    "injected_failure_points": 891,
+    "binding_python_tests": 3,
+    "previous_core_fault_points": 101,
+    "previous_window_fault_cases": 1576,
+    "sanitizers": [
+      "address",
+      "undefined"
+    ],
+    "architectures": [
+      "arm64",
+      "x86_64"
+    ],
+    "sdk": "DriverKit27.2"
+  },
+  "receipts_simulated": true,
+  "native_dispatcher_timer_drain_and_durable_owner_implemented": false,
+  "full_boot_enabled": false,
+  "dext_installed": false,
+  "usb_submissions": 0,
+  "network_submissions": 0,
+  "research_progress": 66,
+  "evidence_sha256": {
+    "include/archer/driver_boot_sequence.hpp": "6a6c26c78863bc02712c86ca6731c9d1ff67a80d1f758991fa1faa22346d3ced",
+    "tests/driver_boot_sequence_test.cpp": "f5a0e6c1138fb8e28842e5324c14f628a8c964c04f4427d7c374d5c11529eccb",
+    "driverkit/test_boot_sequence.sh": "e3daa2e9f5b28165b1dc3821a8cc06b41b43a2e4e62dab3d7c613a17073adbae",
+    "driverkit/bind_firmware.py": "4f4beb276e5642bb795329c0eb4e7d64ab248cdd62af57ea629ba09bb0531345",
+    "tests/test_driver_firmware_bind.py": "22324c611a678ce0b0c9ed5ac00af6027274fc4278f312d165e84bfa17a4000c",
+    "driverkit/ArcherUSB/FirmwareCore.hpp": "aaa5587531ec3cb1828001ec1d5e35b9b8f6e2761dbefbc381781ab83a76333c",
+    "driverkit/ArcherUSB/FirmwareCore.cpp": "58460ca840ea13fa01c6aa912dce638297bfe887d32b359279acb1f7b6165347",
+    "driverkit/ArcherUSB/ArcherUSB.cpp": "3a57550e56c497dc5f77317f019ed2c29c56fd80744ce04e617e393fec61d827",
+    "artifacts/driverkit-stage197-tests.log": "fff820ccc5375a4b3484e357f17fbb6e128afe1408fef569a3094a425bb2a31e",
+    "artifacts/driverkit-stage197-build.log": "988df555ae13041b3b5a7febfc2054a7774bbf0425c660bac7b72ecf23f23997",
+    "artifacts/driverkit-stage197-bundle.log": "a013461abf691eea28f1f9c5366f5c319cea1240a6ccba4516632e528a79abda",
+    "artifacts/driverkit-stage197-symbols.log": "f4ae0a9aed0593d2c378c3e825a4fe425e0d86244c647cb264a80e44991516bd",
+    "artifacts/driverkit-stage197-ArcherUSB": "77f0e9645681ff1c1b5cd867e971c32cace10a728b5850b987cc53f7212c4ee0"
+  }
+}

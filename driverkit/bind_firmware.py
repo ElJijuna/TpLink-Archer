@@ -8,6 +8,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from firmware_download import prepare,packets
+from phy_table import plan
 SOURCE_SHA256='4340bc322912f30f1793bb57a1747c23b15e40db2df628d6687d1ddf722f2828'
 
 def bound_frames(data):
@@ -29,9 +30,18 @@ def bound_frames(data):
         raise ValueError('Unsupported image bundle')
     return result
 
+def bound_bb(data):
+    bound_frames(data)  # Authenticate before interpreting the table.
+    table=next(t for t in plan(data,0x6933,1,1)["tables"] if t["name"]=="BB_REG")
+    ops=table["operations"]
+    if not 1<=len(ops)<=16384 or any(x["kind"]!="bb_write" or x["address"]%4 or not 0<=x["address"]<=0xffff for x in ops):
+        raise ValueError("Unsupported BB table")
+    return [(0x20000+x["address"],x["value"]) for x in ops]
+
 def generate(data,output):
     images=bound_frames(data)  # Authenticate source BEFORE creating/writing output.
-    lines=['#pragma once','#include "archer/driver_firmware_engine.hpp"',f'inline constexpr char driver_firmware_source_sha256[]="{SOURCE_SHA256}";']
+    bb=bound_bb(data)
+    lines=['#pragma once','#include "archer/driver_boot_sequence.hpp"',f'inline constexpr char driver_firmware_source_sha256[]="{SOURCE_SHA256}";']
     manifest={'source_sha256':SOURCE_SHA256,'profile':'RTL8922A CV1, BBMCU0, original security ffffffff','images':[]}
     for i,(name,frames) in enumerate(images):
         for j,frame in enumerate(frames):
@@ -43,6 +53,10 @@ def generate(data,output):
     lines.append('inline constexpr std::array<archer::DriverFirmwareImage,2> driver_bound_firmware{{')
     for i,(_,frames) in enumerate(images):lines.append(f'{{driver_frames_{i},{len(frames)}}},')
     lines.append('}};')
+    lines.append("inline constexpr archer::DriverBBWrite driver_bb_writes[]={")
+    lines.extend("{"+str(a)+","+str(v)+"}," for a,v in bb)
+    lines.extend(["};",f"inline constexpr archer::DriverBBTable driver_bound_bb{{driver_bb_writes,{len(bb)}}};"])
+    manifest["bb_table"]={"writes":len(bb),"sha256":hashlib.sha256(b"".join(struct.pack("<II",a,v) for a,v in bb)).hexdigest()}
     output=Path(output);output.mkdir(parents=True,exist_ok=True)
     (output/'BoundFirmware.hpp').write_text('\n'.join(lines)+'\n')
     (output/'firmware-plan.json').write_text(json.dumps(manifest,indent=2)+'\n')

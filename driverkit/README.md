@@ -96,12 +96,12 @@ python3 driverkit/verify_bundle.py
 
 ASan/UBSan: traza exacta de la rutina anterior en casos válidos con WLAN inicialmente activa/inactiva,1576 fallos ciertos/inciertos, completados SIO tardíos, timeout, selector incorrecto, varias restauraciones fallidas, cancelación y desconexión. Se comprueba que los cambios de firmware del cuerpo **no** se revierten al cerrar la ventana, y que el cierre separado mantiene WLAN hasta la última fase. La entrada fría también se contrasta con la secuencia anterior. Las funciones están enlazadas para ARM/Intel. El binario se conserva en `artifacts/driverkit-stage196-ArcherUSB`.
 
-**La ejecución aún no está habilitada.** El servicio no abre estas ventanas desde Start ni expone una RPC para hacerlo. Un Stop inesperado registra abandono sin afirmar restauración. Sigue faltando el coordinador de propiedad/fence, dispatcher/timers, tablas posteriores y drenaje, además de la prueba de la extensión instalada. No se ejecutó ninguna de estas acciones sobre el USB en esta etapa.
+**La ejecución aún no está habilitada.** El servicio no abre estas ventanas desde Start ni expone una RPC para hacerlo. Un Stop inesperado registra abandono sin afirmar restauración. La etapa197 añade el coordinador puro y la tabla posterior; siguen pendientes el propietario persistente/fence, dispatcher/timers y productor de pruebas de drenaje, además de la prueba de la extensión instalada. No se ejecutó ninguna de estas acciones sobre el USB en esta etapa.
 
 ## Orden de implementación restante
 
 1. Servicio USB y ciclo Start/Stop/cancelación implementados y enlazados en192; falta contraste físico con la extensión instalada.
-2. Transporte adaptado en193 y núcleo de descarga portado/enlazado en195. Faltan ventanas WLAN/RF, propiedad/fence, dispatcher/timers, tablas posteriores y drenaje antes de habilitar el arranque completo.
+2. Transporte adaptado en193 y núcleo de descarga portado/enlazado en195. Las ventanas WLAN/RF están portadas en196 y el coordinador puro/tablas posteriores en197. Faltan propiedad/fence persistentes, dispatcher/timers y ejecución real del drenaje antes de habilitar el arranque completo.
 3. Backend de criptografía y supplicant persistente: claves en memoria, PN/secuencias por sesión, rekey, desconexión y limpieza verificada. El backend CommonCrypto actual también necesita un límite de plataforma explícito.
 4. Pools y colas Ethernet TX/RX, backpressure y completado de propiedad una sola vez; solo publicar link-up después de asociación/claves/contexto válidos. Integrar el codec de esta etapa.
 5. Firma/perfil y activación desde la app. El usuario dispone de Apple ID sin membresía Developer; todavía no se acredita ningún perfil ni entitlement DriverKit. La app diagnóstica con firma local sigue siendo independiente de esto.
@@ -110,3 +110,28 @@ ASan/UBSan: traza exacta de la rutina anterior en casos válidos con WLAN inicia
 Apple documenta [NetworkingDriverKit](https://developer.apple.com/documentation/NetworkingDriverKit) como interfaz Ethernet y [el proceso de entitlements](https://developer.apple.com/documentation/driverkit/requesting-entitlements-for-driverkit-development) para su instalación. Este proyecto no instala extensiones ni modifica políticas de seguridad mediante los scripts anteriores.
 
 Evidencia: [etapa191](../research/driverkit-stage191-observation.json) y [etapa192](../research/driverkit-stage192-observation.json) y [etapa193](../research/driverkit-stage193-observation.json) y [etapa194](../research/driverkit-stage194-observation.json) y [etapa195](../research/driverkit-stage195-observation.json) y [etapa196](../research/driverkit-stage196-observation.json).
+
+## Coordinador de arranque — etapa197
+
+`DriverBootSequence` reúne apertura fría, descarga, tabla BB, restauración RF,
+verificación de controles, barrera de drenaje, cierre WLAN y confirmación persistente.
+Los tickets son únicos entre fases. Un completado solo se entrega al coordinador
+cuando el transporte confirma que la petición terminó y su acción/buffer se retiraron.
+Cancelación y vencimiento no autorizan restaurar mientras esa petición siga pendiente.
+El drenaje exige época coincidente, cero peticiones/cancelaciones/controles pendientes,
+250ms de silencio y como máximo1024 descartes. Su presupuesto de3s fuerza fallo;
+aun entonces espera prueba de retirada antes del cierre WLAN.
+
+La confirmación final exige un recibo durable CLEAN de la misma época, con2 secuencias
+reservadas y254 disponibles. **Los recibos son hechos aportados por un backend de
+confianza; esta clase no mide el silencio ni persiste el fence.** No existe todavía
+un productor nativo de esos recibos ni una entrada RPC para iniciar el arranque.
+Start no descarga firmware. Stop abandona el coordinador sin afirmar restauración.
+
+`sh driverkit/test_boot_sequence.sh` contrasta la traza completa con el código
+anterior:212 paquetes y174 escrituras BB,891 puntos de fallo, callbacks duplicados,
+cancelación, retirada tardía y barreras de drenaje/commit. ASan/UBSan y compilación
+DriverKit ARM/Intel pasan. La tabla BB coincide con el archivo anterior y se vincula
+solo desde el firmware con SHA fijado. Ninguna prueba de197 accede al USB.
+
+Evidencia: [etapa197](../research/driverkit-stage197-observation.json).
