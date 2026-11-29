@@ -50,6 +50,8 @@ struct USBBackend {
 };
 #include "USBTransport.inc"
 #include "FirmwareCore.hpp"
+#include "ClientIdentity.hpp"
+#include "ArcherControlClient.h"
 #include "archer/driver_boot_dispatcher.hpp"
 #include "archer/driver_boot_rx_drain.hpp"
 #include <DriverKit/IOTimerDispatchSource.h>
@@ -71,6 +73,7 @@ struct ArcherUSB_IVars {
  USBTransport transport;
  archer::DriverBootSequence boot;
  BootNativeState boot_native;
+ std::uint64_t registry_id=0;std::array<std::uint8_t,16> service_instance{};
  bool super_started=false,stop_requested=false,stop_held=false;
  IOService* stop_provider=nullptr;
  kern_return_t stop_error=0;
@@ -97,6 +100,8 @@ kern_return_t IMPL(ArcherUSB,Start){
  ivars->super_started=true;interface->retain();ivars->backend.interface=interface;
  status=ivars->lifecycle.start();
  if(!status)status=ivars->transport.initialize(this,&ivars->backend);
+ if(!status)status=interface->GetRegistryEntryID(&ivars->registry_id);
+ if(!status){read_random(ivars->service_instance.data(),ivars->service_instance.size());if(!ivars->registry_id||!archer::boot_nonzero(ivars->service_instance.data(),16))status=kIOReturnNoResources;}
  if(status){
   ivars->transport.state.stop();
   ivars->transport.clear_buffers();
@@ -299,3 +304,19 @@ kern_return_t ArcherUSB::GetBoundFirmwarePlan(std::uint32_t* images,std::uint32_
 }
 
 #include "BootDispatch.inc"
+
+kern_return_t IMPL(ArcherUSB,NewUserClient){
+ if(!userClient)return kIOReturnBadArgument;*userClient=nullptr;
+ if(!ivars||type!=1||!archer_client_policy.configured()||ivars->stop_requested)return kIOReturnNotPermitted;
+ IOService* service=nullptr;const auto status=Create(this,"ArcherControlClientProperties",&service);
+ if(status){if(service)service->release();return status;}
+ auto* client=OSDynamicCast(ArcherControlClient,service);
+ if(!client){if(service)service->release();return kIOReturnUnsupported;}
+ *userClient=client;return 0;
+}
+kern_return_t ArcherUSB::CopyIPCBinding(std::uint64_t* registry,std::uint64_t* epoch,std::uint8_t* instance,std::uint32_t capacity){
+ if(!ivars||!registry||!epoch||!instance||capacity!=16)return kIOReturnBadArgument;
+ const auto& t=ivars->transport;
+ if(!t.on_queue()||!t.state.running()||t.fault||ivars->stop_requested||!ivars->lifecycle.accepts_io())return kIOReturnNotReady;
+ *registry=ivars->registry_id;*epoch=t.state.epoch();std::copy(ivars->service_instance.begin(),ivars->service_instance.end(),instance);return 0;
+}

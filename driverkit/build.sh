@@ -10,11 +10,14 @@ for TARGET_ARCH in arm64 x86_64; do
   mkdir -p "$ARCH_DIR"
   set -- -isysroot "$SDK_PATH" -Iinclude -I"$BUILD_DIR/generated" -isystem "$SDK_PATH/System/DriverKit/usr/include/c++/v1" -isystem "$SDK_PATH/System/DriverKit/usr/include" -F"$SDK_PATH/System/DriverKit/System/Library/Frameworks"
   xcrun iig --def driverkit/ArcherUSB/ArcherUSB.iig --header "$ARCH_DIR/ArcherUSB.h" --impl "$ARCH_DIR/ArcherUSB.iig.cpp" --deployment-target 24.0 -- "$@" -x c++ -std=c++17 -D__IIG=1 -Wno-deprecated-declarations
+  xcrun iig --def driverkit/ArcherUSB/ArcherControlClient.iig --header "$ARCH_DIR/ArcherControlClient.h" --impl "$ARCH_DIR/ArcherControlClient.iig.cpp" --deployment-target 24.0 -- "$@" -x c++ -std=c++17 -D__IIG=1
+  xcrun --sdk driverkit clang++ -target "$TARGET_ARCH-apple-driverkit24.0" -std=c++17 -fblocks -Wall -Wextra -Werror -Wno-deprecated-declarations "$@" -I"$ARCH_DIR" -c driverkit/ArcherUSB/ArcherControlClient.cpp -o "$ARCH_DIR/ArcherControlClient.o"
+  xcrun --sdk driverkit clang++ -target "$TARGET_ARCH-apple-driverkit24.0" -std=c++17 -fblocks -Wall -Wextra -Werror "$@" -I"$ARCH_DIR" -c "$ARCH_DIR/ArcherControlClient.iig.cpp" -o "$ARCH_DIR/ArcherControlClient.iig.o"
   # SDK still requires legacy pure-virtual networking overrides; suppress only their deprecation notices.
   xcrun --sdk driverkit clang++ -target "$TARGET_ARCH-apple-driverkit24.0" -std=c++17 -fblocks -Wall -Wextra -Werror -Wno-deprecated-declarations "$@" -I"$ARCH_DIR" -c driverkit/ArcherUSB/ArcherUSB.cpp -o "$ARCH_DIR/ArcherUSB.o"
   xcrun --sdk driverkit clang++ -target "$TARGET_ARCH-apple-driverkit24.0" -std=c++17 -fblocks -Wall -Wextra -Werror -Wno-deprecated-declarations "$@" -I"$ARCH_DIR" -c "$ARCH_DIR/ArcherUSB.iig.cpp" -o "$ARCH_DIR/ArcherUSB.iig.o"
   xcrun --sdk driverkit clang++ -target "$TARGET_ARCH-apple-driverkit24.0" -std=c++17 -Wall -Wextra -Werror "$@" -c driverkit/ArcherUSB/FirmwareCore.cpp -o "$ARCH_DIR/FirmwareCore.o"
-  xcrun --sdk driverkit clang++ -target "$TARGET_ARCH-apple-driverkit24.0" "$@" "$ARCH_DIR/ArcherUSB.o" "$ARCH_DIR/ArcherUSB.iig.o" "$ARCH_DIR/FirmwareCore.o" -framework DriverKit -framework USBDriverKit -framework NetworkingDriverKit -o "$ARCH_DIR/ArcherUSB"
+  xcrun --sdk driverkit clang++ -target "$TARGET_ARCH-apple-driverkit24.0" "$@" "$ARCH_DIR/ArcherUSB.o" "$ARCH_DIR/ArcherUSB.iig.o" "$ARCH_DIR/FirmwareCore.o" "$ARCH_DIR/ArcherControlClient.o" "$ARCH_DIR/ArcherControlClient.iig.o" -framework DriverKit -framework USBDriverKit -framework NetworkingDriverKit -o "$ARCH_DIR/ArcherUSB"
 done
 BUNDLE="$BUILD_DIR/ArcherUSB.dext"
 mkdir -p "$BUNDLE/Contents/MacOS"

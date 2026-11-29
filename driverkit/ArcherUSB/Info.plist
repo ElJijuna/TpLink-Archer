@@ -44,6 +44,17 @@
 			<integer>260</integer>
 			<key>idVendor</key>
 			<integer>14253</integer>
+			<key>ArcherControlClientProperties</key>
+			<dict>
+				<key>IOClass</key>
+				<string>IOUserUserClient</string>
+				<key>IOUserClass</key>
+				<string>ArcherControlClient</string>
+				<key>IOServiceDEXTEntitlements</key>
+				<array>
+					<string>com.apple.developer.driverkit</string>
+				</array>
+			</dict>
 		</dict>
 	</dict>
 </dict>

@@ -14,6 +14,10 @@ expected={'IOClass':'IOUserNetworkEthernet','IOProviderClass':'IOUSBHostInterfac
           'idVendor':0x37ad,'idProduct':0x0104,'bConfigurationValue':1,
           'bInterfaceNumber':0,'bInterfaceClass':255,'bInterfaceSubClass':255,'bInterfaceProtocol':255}
 assert all(personality.get(k)==v for k,v in expected.items())
+client=personality['ArcherControlClientProperties']
+assert client=={'IOClass':'IOUserUserClient','IOUserClass':'ArcherControlClient','IOServiceDEXTEntitlements':['com.apple.developer.driverkit']}
+assert 'IOUserClientEntitlements' not in client  # No boolean bypass.
+assert 'com.apple.developer.driverkit.allow-any-userclient-access' not in str(info)
 assert personality['IOUserServerName']==personality['CFBundleIdentifier']==info['CFBundleIdentifier']
 binary=(BUNDLE/'Contents/MacOS'/info['CFBundleExecutable']).read_bytes()
 magic,count=struct.unpack_from('>II',binary)
@@ -44,8 +48,15 @@ for i in range(count):
 assert set(architectures)=={0x01000007,0x0100000c}
 for architecture in ['arm64','x86_64']:
     header=(ROOT/f'build/driverkit/service/{architecture}/ArcherUSB.h').read_text()
-    for method in ['GetBoundFirmwarePlan','ReadBootControls','ReadRegister','WriteRegister','SubmitBulk','CopyBulkResult','ReleaseBulk','GetTransportStatus','BootPump','CancelBootDispatch','StopBootDispatch','BootTimerSourceCancelled','BootTimerActionCancelled']:
+    for method in ['GetBoundFirmwarePlan','ReadBootControls','ReadRegister','WriteRegister','SubmitBulk','CopyBulkResult','ReleaseBulk','GetTransportStatus','BootPump','CancelBootDispatch','StopBootDispatch','BootTimerSourceCancelled','BootTimerActionCancelled','CopyIPCBinding']:
         assert f'#define ArcherUSB_{method}_ID' not in header, f'{method} unexpectedly exported as RPC'
     assert '#define ArcherUSB_BulkComplete_ID' in header
     assert '#define ArcherUSB_BootTimerFired_ID' in header
+    service_impl=(ROOT/f'build/driverkit/service/{architecture}/ArcherUSB.iig.cpp').read_text()
+    assert 'case IOService_NewUserClient_ID:' in service_impl
+    client_header=(ROOT/f'build/driverkit/service/{architecture}/ArcherControlClient.h').read_text()
+    assert '#define ArcherControlClient_ExternalMethod_ID' not in client_header
+    client_impl=(ROOT/f'build/driverkit/service/{architecture}/ArcherControlClient.iig.cpp').read_text()
+    for inherited in ['IOService_Start','IOService_Stop','IOUserClient_CopyClientMemoryForType']:
+        assert f'case {inherited}_ID:' in client_impl
 print('DEXT bundle: exact Wi-Fi matching, DriverKit platform and framework links plus LOCALONLY transport boundary verified for ARM/Intel; not installed.')

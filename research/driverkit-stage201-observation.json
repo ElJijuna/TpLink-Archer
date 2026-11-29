@@ -1,0 +1,75 @@
+{
+  "stage": 201,
+  "date": "2026-11-29",
+  "status": "metadata_ipc_codec_and_default_deny_userclient_compiled_not_connected",
+  "validation": {
+    "independent_wire_vectors": 5,
+    "wire_bytes": 136,
+    "truncated_sizes_rejected": 136,
+    "payload_mutations": 10000,
+    "valid_mutations_roundtripped": 2803,
+    "invalid_mutations_rejected": 7197,
+    "swift_ipc_checks": 160,
+    "persistent_store_checks": 105,
+    "existing_desktop_checks": 31,
+    "sanitizers": [
+      "address",
+      "undefined"
+    ],
+    "architectures_compiled": [
+      "arm64",
+      "x86_64"
+    ],
+    "dext_sdk": "DriverKit27.2",
+    "localonly_internal_transport_verified": true,
+    "client_uses_os_supplied_entitlements": true,
+    "empty_identity_policy_denies_all": true,
+    "client_selectors": [
+      "hello",
+      "identity_status"
+    ],
+    "shared_memory_and_async_methods_allowed": false,
+    "desktop_local_ad_hoc_signature_verified": true
+  },
+  "driverkit_identity_policy_configured": false,
+  "authenticated_connection_physically_verified": false,
+  "host_ioconnect_adapter_implemented": false,
+  "native_lease_boot_commit_commands_exposed": false,
+  "store_coordinator_channel_integrated": false,
+  "full_boot_enabled": false,
+  "dext_installed": false,
+  "usb_submissions": 0,
+  "network_submissions": 0,
+  "research_progress": 66,
+  "sources": [
+    "https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.driverkit.userclient-access",
+    "https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles",
+    "https://github.com/apple-oss-distributions/xnu/blob/main/iokit/IOKit/IOKitKeys.h"
+  ],
+  "evidence_sha256": {
+    "include/archer/driver_boot_ipc.hpp": "9d03d4f1775aa5df38870493dda871adea99ca15f04a727e4e5ad35149420c09",
+    "desktop/ArcherControl/BootIPC.swift": "bb96bb35c1f1497596f88b7d11ba031ac99cb53a74a95606e86515a4ff92457d",
+    "desktop/Tests/BootIPCTests.swift": "b7e71bd9e885e7d317a5a085d89d1823c5e754968a6f14005a57f90e91c301fc",
+    "driverkit/ArcherUSB/ArcherControlClient.iig": "05be4d49012073fd426265a0cf31db5cfe4f4b9268bf39409d668656b62df42d",
+    "driverkit/ArcherUSB/ArcherControlClient.cpp": "c79e88267aae2938dbfbb8454f3f3d6093a76cc1c58dab5c7d3c8d18b43ce963",
+    "driverkit/ArcherUSB/ClientIdentity.hpp": "1afc86c4debbf6cfcacbed357cd5c48fa5ff1983d18a5f72f23d72c6234b0edc",
+    "driverkit/ArcherUSB/ArcherUSB.cpp": "f55406998fa89d5bdcffa628a2e42be7db8e674896f045372b928bb03903eaa5",
+    "driverkit/ArcherUSB/ArcherUSB.iig": "9f9df123b995c49bfe7270f0f9cc7cc9688ecc00e0cb10716c6d9b0d369a5494",
+    "driverkit/ArcherUSB/Info.plist": "9de3aff7827f6976893732b6b254e72ba51176fc1139a9fef220470a3ff0ab23",
+    "driverkit/build.sh": "d6e5041e07f89db1d72993d29dffb50a684199cea12f42fefe064fb26e173148",
+    "driverkit/verify_bundle.py": "a36ccc33362d531e94a6bd2a087008216cb5139080ab636921939f1a67de5b66",
+    "driverkit/test_ipc.sh": "7642e3bcb6871a9a709422265b9ae4b17e775248352e67389b6aade110dc33cb",
+    "tests/driver_boot_ipc_test.cpp": "a740804bb0042dee74078c4ac53fac773589a30442599196c0fbe002f5fe325e",
+    "tests/fixtures/boot-ipc-stage201.bin": "5a30857dd75f2900445b0f165f17f9d11de0ee2e1bee5d9503bf67ef694f1e20",
+    "tests/fixtures/boot-ipc-stage201.json": "927500ccdff68eb8bb238bea5cb984567b1de0e310b35f4c0919acb3eb426871",
+    "artifacts/driverkit-stage201-tests.log": "a128f9e97a3e7a348669667674d224d23e17c88ace625f7f0e2be49417811207",
+    "artifacts/driverkit-stage201-ipc-tests.log": "0492ccbb5aee6d55a61f72419b2e3d689faa48e0b6414686ee39c81858f58e7c",
+    "artifacts/driverkit-stage201-build.log": "988df555ae13041b3b5a7febfc2054a7774bbf0425c660bac7b72ecf23f23997",
+    "artifacts/driverkit-stage201-bundle.log": "a013461abf691eea28f1f9c5366f5c319cea1240a6ccba4516632e528a79abda",
+    "artifacts/driverkit-stage201-symbols.log": "ffe88c0ffcc0f924fa7193a832b3330c969930d23b33a6a8cccf41d6797df957",
+    "artifacts/driverkit-stage201-desktop-build.log": "7103339f8eed274531317812805364464648c89bc9b9ca29f5d3b6d6b1102765",
+    "artifacts/driverkit-stage201-desktop-bundle.log": "9cb483fd3739db2602d4c5bf672f4af954dc6dad82b36e8642b034af58f11c11",
+    "artifacts/driverkit-stage201-ArcherUSB": "f60d1b1fe28736a838da66f21c820cc165fdc09558ebf2ee943f828c6a71d918",
+    "artifacts/driverkit-stage201-ArcherControl": "5748609fb853a6c048483e598b824218549ea40ce24befdd0f456ba80bfc0fbb"
+  }
+}

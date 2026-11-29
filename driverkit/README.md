@@ -224,3 +224,33 @@ desde la UI ni está enlazado al controlador: falta el canal autenticado y su li
 a la sesión viva, además de recuperación, supplicant y colas de red. No hay BeginBoot
 ni instalación/transferencias USB en200.
 Evidencia: [etapa200](../research/driverkit-stage200-observation.json).
+
+## Protocolo y UserClient de metadatos — etapa201
+
+`driver_boot_ipc.hpp` y `BootIPC.swift` definen136 bytes canónicos para la vinculación
+registro/época/instancia/nonce/contador, con campos futuros de lease. Cinco vectores
+independientes contrastan C++ y Swift. `ArcherControlClient` solo ofrece hello y
+consulta de identidad; no son informes de conectividad. No admite memoria compartida,
+llamadas async, registros, TX, arranque ni commit. Ambos tipos de cola usan Default
+del proveedor. Los controles internos siguen siendo LOCALONLY.
+
+La identidad se consulta con CopyClientEntitlements del task propietario. La política
+compilada exige Team/App ID exactos y userclient-access para el driver. Está vacía,
+por lo que toda conexión se deniega; no hay bypass ni cambios de seguridad del Mac.
+La propiedad IOServiceDEXTEntitlements exige permisos del proceso DEXT, mientras
+la autorización del cliente se comprueba aparte. No se asume que el App ID prefix
+sea el Team ID. Nonce y checksum no reemplazan la autenticación del transporte.
+
+```sh
+sh driverkit/test_ipc.sh
+sh driverkit/build.sh
+python3 driverkit/verify_bundle.py
+bash desktop/build.sh
+```
+
+ASan/UBSan:136 truncamientos,10000 mutaciones (2803 formatos válidos/7197 rechazados),
+replay/identidad/nonce/contador y política por defecto. Swift:160 comprobaciones;
+almacén:105 y app:31. DEXT y app compilan ARM/Intel, sin instalar la extensión.
+Faltan conexión firmada real, adaptador IOConnect, comandos de lease/commit ligados
+al almacén/coordinador y recuperación DIRTY. Nada de esto se llama desde la UI.
+Evidencia: [etapa201](../research/driverkit-stage201-observation.json).

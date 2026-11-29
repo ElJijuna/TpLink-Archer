@@ -1,0 +1,14 @@
+{
+  "producer": "independent Python struct.pack",
+  "format": "<8sHHIQQQ16s16s16sQII32s",
+  "frame_bytes": 136,
+  "kinds": [
+    "hello",
+    "status",
+    "prepare",
+    "commit",
+    "cancel"
+  ],
+  "registry": "123456789abcdef0",
+  "epoch": "fedcba9876543210"
+}

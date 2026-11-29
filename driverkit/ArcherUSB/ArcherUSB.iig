@@ -20,6 +20,8 @@ public:
     virtual kern_return_t GetMaxTransferUnit(uint32_t *mtu) override LOCAL;
     virtual kern_return_t SetHardwareAssists(uint32_t hardwareAssists) override LOCAL;
     virtual kern_return_t GetHardwareAssists(uint32_t *hardwareAssists) override LOCAL;
+    virtual kern_return_t NewUserClient(uint32_t type, IOUserClient **userClient) override;
+    kern_return_t CopyIPCBinding(uint64_t *registry, uint64_t *epoch, uint8_t *instance, uint32_t capacity) LOCALONLY;
     // In-process transport only. No user client or external arbitrary-register RPC.
     kern_return_t GetBoundFirmwarePlan(uint32_t *images, uint32_t *frames, uint32_t *bytes) LOCALONLY;
     kern_return_t ReadBootControls(uint32_t *values, uint32_t capacity, uint32_t *classification) LOCALONLY;
