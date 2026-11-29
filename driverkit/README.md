@@ -195,3 +195,32 @@ La compilación ARM/Intel no demuestra comportamiento físico de callbacks/timeo
 No hubo transferencias USB ni instalación en199. Falta propietario persistente/fence,
 además del supplicant, colas de red, firma y validación del sistema. No hay BeginBoot.
 Evidencia: [etapa199](../research/driverkit-stage199-observation.json).
+
+## Persistencia del componente macOS — etapa200
+
+`desktop/ArcherControl/BootSessionStore.swift` implementa el lado anfitrión del
+lease persistente. Bloqueo exclusivo, directorio0700/archivos0600, rechazo de
+symlink/hardlink/FIFO, SHA256, generaciones monótonas, archivos anteriores
+conservados y publicación atómica con F_FULLFSYNC/fsync. prepare solo devuelve
+lease tras DIRTY durable; commit exige el reporte de frontera completo y solo
+entonces persiste CLEAN con2 secuencias reservadas/254 disponibles. No toca el
+ledger de investigación.
+
+Un fallo bloquea la instancia; reiniciar no restaura capacidades. DIRTY no se
+readmite, y CLEAN tampoco permite repetir la misma enumeración USB/instancia.
+Falta recuperación fría explícita para DIRTY. El formato boot-only aún no gestiona
+reservas de red del supplicant. SHA256 detecta corrupción, no autentica al emisor.
+
+```sh
+bash desktop/test_session_store.sh
+bash desktop/test.sh
+bash desktop/build.sh
+```
+
+105 comprobaciones del almacén,18 puntos de interrupción y dos terminaciones reales
+de proceso pasan sobre archivos temporales; también31 pruebas existentes de app.
+Compilación universal y firma local ad hoc completadas. El almacén aún no se abre
+desde la UI ni está enlazado al controlador: falta el canal autenticado y su ligadura
+a la sesión viva, además de recuperación, supplicant y colas de red. No hay BeginBoot
+ni instalación/transferencias USB en200.
+Evidencia: [etapa200](../research/driverkit-stage200-observation.json).

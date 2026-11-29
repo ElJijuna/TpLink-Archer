@@ -1,0 +1,45 @@
+{
+  "stage": 200,
+  "date": "2026-11-29",
+  "status": "host_persistent_boot_store_implemented_tested_not_connected",
+  "validation": {
+    "store_checks": 105,
+    "exception_interruption_points": 18,
+    "process_exit_without_destructors_cases": 2,
+    "exclusive_lock": true,
+    "durable_dirty_before_admission": true,
+    "durable_clean_before_commit_receipt": true,
+    "fullfsync_and_directory_fsync_exercised": true,
+    "restart_never_restores_active_lease": true,
+    "same_enumeration_replay_blocked": true,
+    "dirty_recovery_automatic": false,
+    "symlink_hardlink_fifo_and_corruption_rejected": true,
+    "desktop_existing_checks": 31,
+    "architectures_compiled": [
+      "arm64",
+      "x86_64"
+    ],
+    "local_ad_hoc_signature_verified": true
+  },
+  "host_store_opened_by_ui": false,
+  "authenticated_host_driver_channel_implemented": false,
+  "cold_dirty_recovery_implemented": false,
+  "driverkit_provisioning_available": false,
+  "full_boot_enabled": false,
+  "dext_installed": false,
+  "physical_callbacks_tested": false,
+  "research_ledger_modified": false,
+  "usb_submissions": 0,
+  "network_submissions": 0,
+  "research_progress": 66,
+  "evidence_sha256": {
+    "desktop/ArcherControl/BootSessionStore.swift": "d966a711c250579cb22a470ecd9552b6a51b74f2dd261bca398acf1d9740a062",
+    "desktop/Tests/BootSessionStoreTests.swift": "4fd5294bc09bc7c1dc37f1f015cb1ad7b7454ff446576f140681a997423f5450",
+    "desktop/test_session_store.sh": "b7774a21b3a5bd305d97b7a6749cebbbd7f4154e6de93cfecd4fd3295b391f2d",
+    "artifacts/driverkit-stage200-store-tests.log": "c7dc812ff66588f54f3170019f888d258029dbbdbcb8a8ab0e85f9a3b1cb5847",
+    "artifacts/driverkit-stage200-desktop-tests.log": "02c3b5dc796a5fe474581011e5680b34f01dbc729b62684cd0f49e836fbe9051",
+    "artifacts/driverkit-stage200-build.log": "7103339f8eed274531317812805364464648c89bc9b9ca29f5d3b6d6b1102765",
+    "artifacts/driverkit-stage200-bundle.log": "b8cef1bd7e4bc6f5223489f8af1c300ff1553d7228e6478dbed30b13faa9c767",
+    "artifacts/driverkit-stage200-ArcherControl": "7070d19158be8c17207007a7f245f67d126294b17d3217263e85d3f8c116f06b"
+  }
+}
