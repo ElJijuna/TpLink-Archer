@@ -50,11 +50,27 @@ struct USBBackend {
 };
 #include "USBTransport.inc"
 #include "FirmwareCore.hpp"
+#include "archer/driver_boot_dispatcher.hpp"
+#include "archer/driver_boot_rx_drain.hpp"
+#include <DriverKit/IOTimerDispatchSource.h>
+#include <time.h>
+struct NativeRXResult {
+ std::uint64_t ticket=0,start=0,end=0;std::int32_t status=0;unsigned actual=0;bool known=false,timed_out=false;
+};
+struct BootNativeState {
+ archer::DriverBootDispatcher dispatcher;
+ archer::DriverBootRXDrain rx;std::array<NativeRXResult,2> rx_results{};
+ IOTimerDispatchSource* timer=nullptr;OSAction* timer_action=nullptr;
+ bool pumping=false,queued=false,timer_stopping=false,timer_held=false;
+ kern_return_t timer_fault=0;
+ std::uint64_t ticket=0;std::int32_t result=0;unsigned actual=0;bool result_known=false;
+};
 struct ArcherUSB_IVars {
  USBBackend backend;
  archer::UsbServiceLifecycle<USBBackend> lifecycle;
  USBTransport transport;
  archer::DriverBootSequence boot;
+ BootNativeState boot_native;
  bool super_started=false,stop_requested=false,stop_held=false;
  IOService* stop_provider=nullptr;
  kern_return_t stop_error=0;
@@ -97,7 +113,7 @@ kern_return_t IMPL(ArcherUSB,Stop){
  ivars->stop_requested=true;ivars->stop_provider=provider;provider->retain();
  retain();ivars->stop_held=true;
  auto& t=ivars->transport;
- ivars->boot.abandon(); // Stop cannot establish window restoration or a CLEAN epoch.
+ StopBootDispatch(); // Stop cannot establish window restoration or a CLEAN epoch.
  t.state.stop(); // Reject every new request/result BEFORE aborts and callbacks.
  ivars->stop_error=ivars->lifecycle.stop();
  t.closed=ivars->backend.last_close_status==kIOReturnSuccess;
@@ -108,7 +124,7 @@ kern_return_t IMPL(ArcherUSB,Stop){
 void ArcherUSB::FinishStopIfReady(){
  if(!ivars||!ivars->stop_requested||!ivars->stop_held)return;
  auto& t=ivars->transport;
- if(!t.closed||t.active_calls||t.control_busy||t.has_actions())return;
+ if(!t.closed||t.active_calls||t.control_busy||t.has_actions()||ivars->boot_native.timer_held||ivars->boot_native.queued||ivars->boot_native.pumping)return;
  t.clear_buffers();
  if(ivars->super_started){
   const auto status=super::Stop(ivars->stop_provider,SUPERDISPATCH);
@@ -125,6 +141,7 @@ void ArcherUSB::TransportCancelDone(std::uint32_t slot,std::uint64_t ticket){
  auto& r=t.requests[slot];
  if(!r.action||!r.cancelling||r.token.ticket!=ticket||!t.state.cancel_confirmed(r.token))return;
  auto* action=r.action;r.action=nullptr;r.cancelling=false;r.token={};action->release();
+ BootPump();
  FinishStopIfReady();
 }
 kern_return_t IMPL(ArcherUSB,SetInterfaceEnable){return isEnable?kIOReturnNotReady:kIOReturnSuccess;}
@@ -180,7 +197,8 @@ kern_return_t ArcherUSB::SubmitBulk(std::uint8_t endpoint,const std::uint8_t* da
  if(pipe==archer::service_endpoints.size()||!length||length>archer::usb_transport_capacity||!timeoutMS||timeoutMS>2000||(!(endpoint&0x80)&&!data))return kIOReturnBadArgument;
  TransportCallHold hold(this,t.active_calls);
  const auto token=t.state.reserve(endpoint,length,timeoutMS);if(!token.ticket)return kIOReturnNoResources;
- auto& r=t.requests[token.slot];r.token=token;
+ auto& r=t.requests[token.slot];r.token=token;r.submitted_ticks=0;r.completed_ticks=0;r.raw_actual=0;
+ *ticket=token.ticket; // Even failed submission may own an action awaiting Cancel ack.
  auto status=CreateActionBulkComplete(sizeof(archer::TransferToken),&r.action);
  if(!status&&!r.action)status=kIOReturnNoMemory;
  if(status){
@@ -195,12 +213,18 @@ kern_return_t ArcherUSB::SubmitBulk(std::uint8_t endpoint,const std::uint8_t* da
  if(endpoint&0x80)std::memset(r.buffer.bytes,0,length);
  else std::memmove(r.buffer.bytes,data,length);
  status=t.backend->pipes[pipe]->AsyncIO(r.buffer.memory,length,r.action,timeoutMS);
- if(status){t.cancel_slot(token.slot);return status;} // Never resubmit an uncertain OUT.
+ if(status){
+  // An uncertain AsyncIO submission is terminal only after synchronous pipe abort.
+  // Cancel by itself retires callbacks; it must not be treated as proof of DMA completion.
+  const auto aborted=t.backend->abort_pipe(pipe);
+  if(aborted){t.fault=aborted;t.state.stop();return status;}
+  t.cancel_slot(token.slot);return status; // Never resubmit an uncertain OUT.
+ }
  if(!t.state.running())return kIOReturnAborted;
+ r.submitted_ticks=mach_absolute_time(); // Conservative start after submission returns.
  *ticket=token.ticket;return 0;
 }
 void IMPL(ArcherUSB,BulkComplete){
- (void)completionTimestamp;
  if(!ivars||!action)return;
  auto& t=ivars->transport;
  // OSAction dispatch normally uses Default. Marshal explicitly if another queue delivers it.
@@ -210,7 +234,10 @@ void IMPL(ArcherUSB,BulkComplete){
  }
  const auto* token=static_cast<const archer::TransferToken*>(action->GetReference());
  if(!token||token->slot>=t.requests.size()||t.requests[token->slot].action!=action)return;
- t.state.complete(*token,status,actualByteCount); // No parsing/rearm or plaintext exposure here.
+ if(t.state.complete(*token,status,actualByteCount)){
+  auto& r=t.requests[token->slot];r.completed_ticks=completionTimestamp;r.raw_actual=actualByteCount;
+  BootPump(); // Dispatcher waits for Cancel acknowledgement before advancement.
+ }
 }
 kern_return_t ArcherUSB::CopyBulkResult(std::uint64_t ticket,std::int32_t* status,
  std::uint8_t* output,std::uint32_t capacity,std::uint32_t* actual){
@@ -268,5 +295,7 @@ kern_return_t ArcherUSB::GetBoundFirmwarePlan(std::uint32_t* images,std::uint32_
  std::uint32_t count=0,total=0;
  for(const auto& image:images_view){count+=image.count;for(unsigned i=0;i<image.count;++i)total+=image.frames[i].size;}
  *images=2;*frames=count;*bytes=total;return 0;
- // Metadata only. No engine.begin() until ownership/windows/drain orchestration is ported.
+ // Metadata only. No engine.begin() until durable ownership and actual RX drain are implemented.
 }
+
+#include "BootDispatch.inc"

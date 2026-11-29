@@ -30,6 +30,7 @@ struct TransportBuffer {
 };
 struct TransportRequest {
  TransportBuffer buffer;OSAction* action=nullptr;archer::TransferToken token{};bool cancelling=false;
+ std::uint64_t submitted_ticks=0,completed_ticks=0;unsigned raw_actual=0;
 };
 struct USBTransport {
  ArcherUSB* owner=nullptr;USBBackend* backend=nullptr;IODispatchQueue* queue=nullptr;

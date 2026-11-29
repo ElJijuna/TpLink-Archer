@@ -101,7 +101,7 @@ ASan/UBSan: traza exacta de la rutina anterior en casos válidos con WLAN inicia
 ## Orden de implementación restante
 
 1. Servicio USB y ciclo Start/Stop/cancelación implementados y enlazados en192; falta contraste físico con la extensión instalada.
-2. Transporte adaptado en193 y núcleo de descarga portado/enlazado en195. Las ventanas WLAN/RF están portadas en196 y el coordinador puro/tablas posteriores en197. Faltan propiedad/fence persistentes, dispatcher/timers y ejecución real del drenaje antes de habilitar el arranque completo.
+2. Transporte adaptado en193 y núcleo de descarga portado/enlazado en195. Las ventanas WLAN/RF están portadas en196 y el coordinador puro/tablas posteriores en197. Dispatcher/timers están enlazados en198 y el productor de drenaje RX en199. Faltan propiedad/fence persistentes y contraste físico antes de habilitar el arranque completo.
 3. Backend de criptografía y supplicant persistente: claves en memoria, PN/secuencias por sesión, rekey, desconexión y limpieza verificada. El backend CommonCrypto actual también necesita un límite de plataforma explícito.
 4. Pools y colas Ethernet TX/RX, backpressure y completado de propiedad una sola vez; solo publicar link-up después de asociación/claves/contexto válidos. Integrar el codec de esta etapa.
 5. Firma/perfil y activación desde la app. El usuario dispone de Apple ID sin membresía Developer; todavía no se acredita ningún perfil ni entitlement DriverKit. La app diagnóstica con firma local sigue siendo independiente de esto.
@@ -135,3 +135,63 @@ DriverKit ARM/Intel pasan. La tabla BB coincide con el archivo anterior y se vin
 solo desde el firmware con SHA fijado. Ninguna prueba de197 accede al USB.
 
 Evidencia: [etapa197](../research/driverkit-stage197-observation.json).
+
+## Dispatcher y temporizador — etapa198
+
+`DriverBootDispatcher` y `ArcherUSB/BootDispatch.inc` conectan las acciones197 con
+Read/WriteRegister, SubmitBulk y un IOTimerDispatchSource sobre Default. Un turno
+procesa una acción; controles de200ms, bulk de2s y pausas programadas con uptime.
+El resultado USB se conserva hasta la confirmación Cancel de OSAction. **Un ticket
+no cero de SubmitBulk, incluso con error, puede seguir siendo dueño de recursos.**
+Un AsyncIO incierto requiere Abort síncrono antes de retirar su callback; un Abort
+fallido cierra la admisión y conserva recursos hasta el teardown verificado.
+Cancelación reentrante difiere Abort al siguiente pump. Stop espera el origen del
+temporizador, su OSAction, los trabajos encolados y las peticiones USB antes de
+liberar la cola/buffers. Los fallos de Cancel conservan recursos.
+
+```sh
+sh driverkit/test_dispatcher.sh
+sh driverkit/test_boot_sequence.sh
+sh driverkit/build.sh
+python3 driverkit/verify_bundle.py
+```
+
+Pruebas host:212 barreras terminal/retirada,636 esperas de ACK retenido, fallos de
+creación/envío corto/control/timer, cancelación reentrante y Stop. ASan/UBSan y
+compilación ARM/Intel pasan. Los callbacks SDK reales todavía necesitan contraste
+con la extensión instalada. No se ejecutaron acciones sobre USB en198.
+
+**Arranque no habilitado:** no hay BeginBoot ni llamada desde Start. Falta el
+propietario durable/fence y el drenaje RX medido; el dispatcher se detiene en esas
+barreras sin inventar recibos. Sigue pendiente supplicant/criptografía persistente,
+colas Ethernet, firma/activación y validación del sistema.
+Evidencia: [etapa198](../research/driverkit-stage198-observation.json).
+
+## Drenaje RX medido — etapa199
+
+`DriverBootRXDrain` y el backend de `BootDispatch.inc` ya producen el recibo RX de
+197. Se reciben ambos IN84/88 en paralelo, con buffers de16KiB/plazos300ms; un
+endpoint activo se rearma mientras el otro sigue esperando. El silencio exige
+250ms de solapamiento entre intervalos USB vacíos y que el fin común tenga como
+máximo10ms de antigüedad. Una confirmación tardía no prolonga el silencio: se usa
+el timestamp absoluto de finalización del SDK y el inicio posterior a AsyncIO.
+Intervalos/recibos viejos se vuelven a medir. Datos, timeout parcial y ZLP invalidan
+el silencio. Presupuesto3s y máximo1024 buffers con actividad, sin analizar payload.
+
+La prueba exige retirada confirmada de ambos slots y cero peticiones/cancelaciones/
+controles globales. Timeout/cancelación abortan y esperan la retirada; Abort fallido
+bloquea la prueba y Stop abandona sin afirmar limpieza. Solo entonces el coordinador
+puede cerrar WLAN. `await_commit` sigue detenido, sin recibo persistente inventado.
+
+```sh
+sh driverkit/test_rx_drain.sh
+sh driverkit/build.sh
+python3 driverkit/verify_bundle.py
+```
+
+ASan/UBSan e integración host del arranque completo pasan; se comprueba que WLAN
+permanece abierta hasta retirar RX y que después no hay éxito sin commit durable.
+La compilación ARM/Intel no demuestra comportamiento físico de callbacks/timeouts.
+No hubo transferencias USB ni instalación en199. Falta propietario persistente/fence,
+además del supplicant, colas de red, firma y validación del sistema. No hay BeginBoot.
+Evidencia: [etapa199](../research/driverkit-stage199-observation.json).

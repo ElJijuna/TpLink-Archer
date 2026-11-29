@@ -64,6 +64,7 @@ public:
   if(!windows_.begin(epoch_,now,true)){error_=DriverBootError::window;phase_=DriverBootPhase::failed;return false;}
   phase_=DriverBootPhase::opening;return true;
  }
+ std::uint64_t epoch()const{return epoch_;}
  DriverBootPhase phase()const{return phase_;}DriverBootError error()const{return error_;}
  const DriverPowerWindows& windows()const{return windows_;}
  const DriverFirmwareEngine& firmware()const{return firmware_;}

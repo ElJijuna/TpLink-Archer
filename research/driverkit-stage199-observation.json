@@ -1,0 +1,59 @@
+{
+  "stage": 199,
+  "date": "2026-11-29",
+  "status": "measured_rx_drain_integrated_and_simulated_not_enabled",
+  "validation": {
+    "parallel_endpoints": [
+      "0x84",
+      "0x88"
+    ],
+    "read_timeout_ms": 300,
+    "required_common_quiet_us": 250000,
+    "maximum_evidence_age_us": 10000,
+    "deadline_us": 3000000,
+    "maximum_activity_buffers": 1024,
+    "activity_limit_exercised": 1025,
+    "full_boot_through_drain_to_await_commit": true,
+    "pending_rx_blocks_wlan_restore": true,
+    "hardware_completion_timestamps_preserved": true,
+    "withheld_retirement_and_failed_abort_block_proof": true,
+    "timeout_partial_and_zlp_are_activity": true,
+    "delayed_callback_and_stale_evidence_remeasured": true,
+    "sanitizers": [
+      "address",
+      "undefined"
+    ],
+    "architectures": [
+      "arm64",
+      "x86_64"
+    ],
+    "sdk": "DriverKit27.2",
+    "previous_boot_fault_points": 891,
+    "previous_dispatch_retirement_barriers": 212,
+    "previous_dispatch_withheld_ack_checks": 636,
+    "service_fault_scenarios": 15
+  },
+  "native_rx_drain_linked": true,
+  "native_callbacks_physically_tested": false,
+  "durable_owner_implemented": false,
+  "full_boot_enabled": false,
+  "dext_installed": false,
+  "usb_submissions": 0,
+  "network_submissions": 0,
+  "research_progress": 66,
+  "evidence_sha256": {
+    "include/archer/driver_boot_rx_drain.hpp": "cbd2e53e629cff131b247e2aa91d94ce9c803c4da5a9880d2472dcd10500ad7c",
+    "include/archer/driver_boot_sequence.hpp": "51b7d50c14c39c2762529752e0c2483fec360a6a23efc51b0069fd764ec584a6",
+    "driverkit/ArcherUSB/BootDispatch.inc": "4e2f6d3309cf1c80c4bb59cf28e5be0703fb4ca73a58b2f4a6f7299418bc4885",
+    "driverkit/ArcherUSB/USBTransport.inc": "b9eceee4de930763854860646e4cf7974fc14b2318725d1601f10a2974831120",
+    "driverkit/ArcherUSB/ArcherUSB.cpp": "6eb8286c82a9c369156e6d6e97237cf69d18788de7120cfe6e107ac638d38c61",
+    "tests/driver_boot_rx_drain_test.cpp": "2fd73d695ec9d165415b967ce4a09f42153480337269e3e65f59f82c2859a082",
+    "driverkit/test_rx_drain.sh": "eddda3ace2f9ad50e230ecaa1cd401dd542911a338f33d7883fe63eda1e5931b",
+    "artifacts/driverkit-stage199-tests.log": "31f59c9104fb6e754a5b430c3f6052c2f8f615a759e490c819804dca103723af",
+    "artifacts/driverkit-stage199-rx-tests.log": "2d3928fb035343c5fafd20dcb43ce5a68ae879f5b9156e8209b3797c188a8c4f",
+    "artifacts/driverkit-stage199-build.log": "988df555ae13041b3b5a7febfc2054a7774bbf0425c660bac7b72ecf23f23997",
+    "artifacts/driverkit-stage199-bundle.log": "a013461abf691eea28f1f9c5366f5c319cea1240a6ccba4516632e528a79abda",
+    "artifacts/driverkit-stage199-symbols.log": "d61a85bc99335a8a4aaad90cfdff2009bb247ecc9809578e4a30d9601b8235c8",
+    "artifacts/driverkit-stage199-ArcherUSB": "b2414019ba00dfcc0bdd8d8b934a3c0ae894c8ddbd9e056c1dd34c4a05c51595"
+  }
+}
