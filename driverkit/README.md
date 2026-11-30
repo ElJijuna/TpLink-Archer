@@ -101,7 +101,7 @@ ASan/UBSan: traza exacta de la rutina anterior en casos válidos con WLAN inicia
 ## Orden de implementación restante
 
 1. Servicio USB y ciclo Start/Stop/cancelación implementados y enlazados en192; falta contraste físico con la extensión instalada.
-2. Transporte adaptado en193 y núcleo de descarga portado/enlazado en195. Las ventanas WLAN/RF están portadas en196 y el coordinador puro/tablas posteriores en197. Dispatcher/timers están enlazados en198 y el productor de drenaje RX en199. Faltan propiedad/fence persistentes y contraste físico antes de habilitar el arranque completo.
+2. Transporte adaptado en193 y núcleo de descarga portado/enlazado en195. Las ventanas WLAN/RF están portadas en196 y el coordinador puro/tablas posteriores en197. Dispatcher/timers están enlazados en198 y el productor de drenaje RX en199. La persistencia anfitriona está en200/202; falta ligarla al propietario del servicio y al canal de comandos, además del contraste físico.
 3. Backend de criptografía y supplicant persistente: claves en memoria, PN/secuencias por sesión, rekey, desconexión y limpieza verificada. El backend CommonCrypto actual también necesita un límite de plataforma explícito.
 4. Pools y colas Ethernet TX/RX, backpressure y completado de propiedad una sola vez; solo publicar link-up después de asociación/claves/contexto válidos. Integrar el codec de esta etapa.
 5. Firma/perfil y activación desde la app. El usuario dispone de Apple ID sin membresía Developer; todavía no se acredita ningún perfil ni entitlement DriverKit. La app diagnóstica con firma local sigue siendo independiente de esto.
@@ -254,3 +254,33 @@ almacén:105 y app:31. DEXT y app compilan ARM/Intel, sin instalar la extensión
 Faltan conexión firmada real, adaptador IOConnect, comandos de lease/commit ligados
 al almacén/coordinador y recuperación DIRTY. Nada de esto se llama desde la UI.
 Evidencia: [etapa201](../research/driverkit-stage201-observation.json).
+
+## Adaptador IOConnect anfitrión — etapa202
+
+`BootMetadataConnection.swift` implementa conexión tipo1, hello y consulta de
+identidad, con retención/cierre de derechos y sin reintentos. Comprueba el servicio,
+su proveedor USB y un CDHash compilado antes/después de abrir y consultar. Los pins
+están vacíos, por lo que no se llama a IOKit en el flujo predeterminado. Deben proceder
+de una versión firmada validada, nunca de la propiedad que se está comprobando.
+Falta contrastar esa propiedad y la conexión real con la extensión instalada.
+
+El almacén persiste el nonce dentro de DIRTY y emite una sola admisión en memoria
+para el lease activo. `BootPreparedRequest` exige el mismo hello/binding/nonce,
+incorpora UUID/generación/hash y consume esa admisión al construir el sobre. El
+adaptador actual no permite enviarlo; los selectores de arranque/commit no existen.
+Registros antiguos sin nonce siguen legibles, pero no pueden emitir admisiones IPC.
+
+```sh
+bash desktop/test_connection.sh
+bash desktop/test_session_store.sh
+sh driverkit/test_ipc.sh
+bash desktop/test.sh
+bash desktop/build.sh
+```
+
+91 comprobaciones nuevas,105 de almacén,160 de codec Swift y31 de app pasan, junto
+con C++/ASan/UBSan. App compilada ARM/Intel con firma local. IOKit se simuló; no se
+abrió ni se instaló un controlador. No hay llamada desde la UI. El adaptador es
+síncrono y aún no tiene deadline cancelable del lado anfitrión. Falta el canal de
+comandos de lease/commit con el coordinador y la recuperación fría DIRTY.
+Evidencia: [etapa202](../research/driverkit-stage202-observation.json).

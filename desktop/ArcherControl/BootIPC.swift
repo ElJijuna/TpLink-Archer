@@ -29,8 +29,9 @@ struct BootIPCFrame:Equatable {
         out.append(instance);out.append(nonce);out.append(lease);put(generation,8);put(UInt64(reserved),4);put(UInt64(available),4);out.append(digest);return out
     }
     static func decode(_ input:Data) throws -> Self {
+        guard input.count==byteCount else {throw BootIPCError.malformed}
         let bytes=[UInt8](input)
-        guard bytes.count==byteCount,Array(bytes[0..<8])==Array("ARCHIPC1".utf8) else {throw BootIPCError.malformed}
+        guard Array(bytes[0..<8])==Array("ARCHIPC1".utf8) else {throw BootIPCError.malformed}
         func get(_ at:Int,_ n:Int)->UInt64 {var value:UInt64=0;for i in 0..<n{value|=UInt64(bytes[at+i])<<(8*i)};return value}
         guard get(8,2)==1,get(12,4)==136,let kind=Kind(rawValue:UInt16(get(10,2))) else {throw BootIPCError.malformed}
         var f=Self();f.kind=kind;f.request=get(16,8);f.registry=get(24,8);f.epoch=get(32,8)

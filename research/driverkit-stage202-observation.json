@@ -1,0 +1,67 @@
+{
+  "stage": 202,
+  "date": "2026-12-02",
+  "status": "host_ioconnect_metadata_adapter_and_durable_nonce_admission_implemented_simulated_only",
+  "validation": {
+    "connector_checks": 91,
+    "persistent_store_checks": 105,
+    "swift_ipc_checks": 160,
+    "existing_desktop_checks": 31,
+    "cpp_ipc_vectors": 5,
+    "cpp_ipc_truncations": 136,
+    "cpp_ipc_mutations": 10000,
+    "cpp_ipc_sanitizers": [
+      "address",
+      "undefined"
+    ],
+    "partial_open_cleanup": true,
+    "identity_rechecked_before_and_after_calls": true,
+    "failed_call_not_retried": true,
+    "close_right_consumed_once_even_rpc_error": true,
+    "persisted_nonce_required_for_admission": true,
+    "one_admission_and_envelope_per_lease": true,
+    "lease_uuid_and_digest_verified": true,
+    "restart_never_restores_admission": true,
+    "architectures_compiled": [
+      "arm64",
+      "x86_64"
+    ],
+    "desktop_local_signature_verified": true
+  },
+  "driver_code_pins_configured": false,
+  "production_path_denied_before_iokit": true,
+  "iokit_backend_tests_simulated": true,
+  "real_ioservice_open_executed": false,
+  "host_ioconnect_adapter_implemented": true,
+  "authenticated_connection_physically_verified": false,
+  "native_lease_boot_commit_commands_exposed": false,
+  "store_coordinator_channel_integrated": false,
+  "host_rpc_cancelable_deadline_implemented": false,
+  "ui_calls_adapter": false,
+  "dext_rebuilt": false,
+  "full_boot_enabled": false,
+  "dext_installed": false,
+  "research_ledger_modified": false,
+  "usb_submissions": 0,
+  "network_submissions": 0,
+  "research_progress": 66,
+  "sources": [
+    "https://developer.apple.com/documentation/iokit/iokitlib_h",
+    "https://github.com/apple-oss-distributions/IOKitUser/blob/main/IOKitLib.c",
+    "https://github.com/apple-oss-distributions/xnu/blob/main/iokit/IOKit/IOKitKeys.h"
+  ],
+  "evidence_sha256": {
+    "desktop/ArcherControl/BootMetadataConnection.swift": "4c87e94b91e0930d8ec182f95c0794971dd5ea596894c3a272d939aeac8cad13",
+    "desktop/ArcherControl/BootSessionStore.swift": "c8977903241b90ee9fe922cce61a3c5cf8027a2424073f9d0234e02721281cab",
+    "desktop/ArcherControl/BootIPC.swift": "584d302c5ad14d282b12dc6f9fb00fd09da9ef2debc0b037861eb72b7c064f2c",
+    "desktop/Tests/BootMetadataConnectionTests.swift": "3dfc9df15c3d3446eb77fd7b10d862ddfc91bbda99ce99eaf0f63b7d142d50d5",
+    "desktop/test_connection.sh": "709ced1aaa22ad853bd4f9d34df777a3aee7b84ec9904d4273cfcdae2bbd59c6",
+    "artifacts/driverkit-stage202-connection-tests.log": "679cd70a7a0eaa81b5524bfde715b8ab7dc1efea619293f6ee1d23976c2a30a5",
+    "artifacts/driverkit-stage202-store-tests.log": "c7dc812ff66588f54f3170019f888d258029dbbdbcb8a8ab0e85f9a3b1cb5847",
+    "artifacts/driverkit-stage202-ipc-tests.log": "0492ccbb5aee6d55a61f72419b2e3d689faa48e0b6414686ee39c81858f58e7c",
+    "artifacts/driverkit-stage202-desktop-tests.log": "02c3b5dc796a5fe474581011e5680b34f01dbc729b62684cd0f49e836fbe9051",
+    "artifacts/driverkit-stage202-build.log": "7103339f8eed274531317812805364464648c89bc9b9ca29f5d3b6d6b1102765",
+    "artifacts/driverkit-stage202-bundle.log": "b8cef1bd7e4bc6f5223489f8af1c300ff1553d7228e6478dbed30b13faa9c767",
+    "artifacts/driverkit-stage202-ArcherControl": "84d8a6010314e480df4c313d940daa70a58708871e8c95958854fa37cf128bab"
+  }
+}

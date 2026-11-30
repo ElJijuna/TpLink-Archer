@@ -14,6 +14,17 @@ struct PersistentBootLease: Equatable {
     let binding: BootDeviceBinding
     let generation: UInt64
 }
+final class PersistentBootAdmission {
+    let lease:PersistentBootLease
+    let connectionNonce:Data
+    let recordDigest:Data
+    private let mutex=NSLock()
+    private var consumed=false
+    func consume() throws {mutex.lock();defer{mutex.unlock()};guard !consumed else {throw BootStoreError.wrongLease};consumed=true}
+    fileprivate init(lease:PersistentBootLease,connectionNonce:Data,recordDigest:Data){
+        self.lease=lease;self.connectionNonce=connectionNonce;self.recordDigest=recordDigest
+    }
+}
 struct PersistentBootCommit {
     let lease: PersistentBootLease
     let generation: UInt64
@@ -50,6 +61,7 @@ private struct BootDiskRecord: Codable {
     let binding: BootDeviceBinding
     let ledger: Data
     let previousSHA256: String?
+    let connectionNonce: Data?
 }
 private struct BootDiskEnvelope: Codable {
     let payload: Data
@@ -65,6 +77,7 @@ final class BootSessionStore {
     private var record: BootDiskRecord?
     private var recordBytes: Data?
     private var active: PersistentBootLease?
+    private var admissionMinted=false
     private var poisoned = false
     private let checkpoint: (String) throws -> Void
     private static let stateName = "boot-session.json"
@@ -107,6 +120,7 @@ final class BootSessionStore {
               value.ledger.count==264,value.ledger.prefix(8)==Self.ledgerHeader,
               value.ledger.dropFirst(8).allSatisfy({$0==0 || $0==1}),
               value.ledger[8]==1,value.ledger[9]==1 else {throw BootStoreError.corrupted}
+        if let nonce=value.connectionNonce {guard nonce.count==16,nonce.contains(where:{$0 != 0}) else {throw BootStoreError.corrupted}}
         // This boot-only store cannot claim a used network session is reusable.
         if value.phase=="CLEAN",value.ledger != Self.initialLedger {throw BootStoreError.corrupted}
     }
@@ -188,9 +202,10 @@ final class BootSessionStore {
         try checkpoint("state.afterMetadataFlush")
         record=value;recordBytes=bytes
     }
-    func prepare(binding: BootDeviceBinding) throws -> PersistentBootLease {
+    func prepare(binding: BootDeviceBinding, connectionNonce: Data? = nil) throws -> PersistentBootLease {
         mutex.lock();defer{mutex.unlock()};try ensureReady()
         guard active==nil,binding.registryID>0,binding.transportEpoch>0 else {throw BootStoreError.blocked}
+        if let nonce=connectionNonce {guard nonce.count==16,nonce.contains(where:{$0 != 0}) else {throw BootStoreError.blocked}}
         if let prior=record {
             guard prior.phase=="CLEAN",prior.binding.registryID != binding.registryID,
                   prior.binding.serviceInstance != binding.serviceInstance else {throw BootStoreError.blocked}
@@ -198,9 +213,18 @@ final class BootSessionStore {
         guard (record?.generation ?? 0)<UInt64.max else {throw BootStoreError.generationExhausted}
         let lease=PersistentBootLease(id:UUID(),binding:binding,generation:(record?.generation ?? 0)+1)
         let value=BootDiskRecord(schema:1,generation:lease.generation,phase:"DIRTY",leaseID:lease.id,binding:binding,
-                                ledger:record?.ledger ?? Self.initialLedger,previousSHA256:recordBytes.map(Self.hash))
+                                ledger:record?.ledger ?? Self.initialLedger,previousSHA256:recordBytes.map(Self.hash),connectionNonce:connectionNonce)
         do {try persist(value)} catch {poisoned=true;throw error}
-        active=lease;return lease // Only after DIRTY and directory metadata are durable.
+        active=lease;admissionMinted=false;return lease // Only after DIRTY and directory metadata are durable.
+    }
+    func admission(for lease:PersistentBootLease,connectionNonce:Data) throws -> PersistentBootAdmission {
+        mutex.lock();defer{mutex.unlock()};try ensureReady()
+        guard !admissionMinted,active==lease,record?.phase=="DIRTY",record?.generation==lease.generation,
+              record?.leaseID==lease.id,record?.binding==lease.binding,
+              connectionNonce.count==16,connectionNonce.contains(where:{$0 != 0}),
+              record?.connectionNonce==connectionNonce,let bytes=recordBytes else {throw BootStoreError.wrongLease}
+        admissionMinted=true
+        return PersistentBootAdmission(lease:lease,connectionNonce:connectionNonce,recordDigest:Data(SHA256.hash(data:bytes)))
     }
     func commit(_ report: BootBoundaryReport) throws -> PersistentBootCommit {
         mutex.lock();defer{mutex.unlock()};try ensureReady()
@@ -213,7 +237,7 @@ final class BootSessionStore {
               !report.controlPending,report.h2cSubmissions==0 else {poisoned=true;throw BootStoreError.invalidBoundary}
         guard lease.generation<UInt64.max else {throw BootStoreError.generationExhausted}
         let value=BootDiskRecord(schema:1,generation:lease.generation+1,phase:"CLEAN",leaseID:lease.id,binding:lease.binding,
-                                ledger:Self.initialLedger,previousSHA256:recordBytes.map(Self.hash))
+                                ledger:Self.initialLedger,previousSHA256:recordBytes.map(Self.hash),connectionNonce:record?.connectionNonce)
         do {try persist(value)} catch {poisoned=true;throw error}
         active=nil
         return PersistentBootCommit(lease:lease,generation:value.generation,reserved:2,available:254,recordSHA256:Self.hash(recordBytes!))
