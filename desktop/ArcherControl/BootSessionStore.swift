@@ -25,12 +25,19 @@ final class PersistentBootAdmission {
         self.lease=lease;self.connectionNonce=connectionNonce;self.recordDigest=recordDigest
     }
 }
-struct PersistentBootCommit {
+final class PersistentBootCommit {
     let lease: PersistentBootLease
     let generation: UInt64
     let reserved: Int
     let available: Int
     let recordSHA256: String
+    let connectionNonce:Data?
+    private let mutex=NSLock()
+    private var consumed=false
+    func consume() throws {mutex.lock();defer{mutex.unlock()};guard !consumed else {throw BootStoreError.wrongLease};consumed=true}
+    fileprivate init(lease:PersistentBootLease,generation:UInt64,reserved:Int,available:Int,recordSHA256:String,connectionNonce:Data?){
+        self.lease=lease;self.generation=generation;self.reserved=reserved;self.available=available;self.recordSHA256=recordSHA256;self.connectionNonce=connectionNonce
+    }
 }
 struct BootBoundaryReport {
     let lease: PersistentBootLease
@@ -240,6 +247,6 @@ final class BootSessionStore {
                                 ledger:Self.initialLedger,previousSHA256:recordBytes.map(Self.hash),connectionNonce:record?.connectionNonce)
         do {try persist(value)} catch {poisoned=true;throw error}
         active=nil
-        return PersistentBootCommit(lease:lease,generation:value.generation,reserved:2,available:254,recordSHA256:Self.hash(recordBytes!))
+        return PersistentBootCommit(lease:lease,generation:value.generation,reserved:2,available:254,recordSHA256:Self.hash(recordBytes!),connectionNonce:record?.connectionNonce)
     }
 }

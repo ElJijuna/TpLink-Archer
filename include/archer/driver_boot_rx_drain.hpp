@@ -19,6 +19,7 @@ public:
  }
  bool begun()const{return begun_;}bool done()const{return done_;}
  DriverRXDrainError error()const{return error_;}
+ std::uint64_t quiet_age_us(std::uint64_t now)const{return now>=quiet_end_?now-quiet_end_:std::numeric_limits<std::uint64_t>::max();}
  unsigned discarded()const{return discarded_;}
  void cancel(){if(begun_&&!done_)fail(DriverRXDrainError::cancelled);}
  void abandon(){if(begun_&&!done_){fail(DriverRXDrainError::disconnected);done_=true;}}

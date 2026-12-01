@@ -113,7 +113,8 @@ void ArcherUSB::BootPump(){
  if(!ivars)return;auto& t=ivars->transport;auto& n=ivars->boot_native;
  if(!t.on_queue()||ivars->stop_requested||n.pumping)return;
  const auto phase=ivars->boot.phase();
- if(phase==archer::DriverBootPhase::idle||phase==archer::DriverBootPhase::complete||phase==archer::DriverBootPhase::failed)return;
+ if(phase==archer::DriverBootPhase::failed){ivars->boot_owner.fail();return;}
+ if(phase==archer::DriverBootPhase::idle||phase==archer::DriverBootPhase::complete)return;
  TransportCallHold hold(this,t.active_calls);n.pumping=true;
  NativeBootBackend backend{this,t,n};auto result=n.dispatcher.pump(ivars->boot,backend);
  if(ivars->boot.phase()==archer::DriverBootPhase::await_drain){
@@ -123,7 +124,8 @@ void ArcherUSB::BootPump(){
    result=n.rx.pump(backend);
    unsigned cancelling=0;for(const auto& request:t.requests)cancelling+=request.cancelling;
    archer::DriverBootDrainProof proof;
-   if(n.rx.proof(backend.now_us(),t.state.active(),cancelling,t.control_busy,proof)&&ivars->boot.accept_drain(proof,backend.now_us()))result=archer::DriverBootDispatchResult::again;
+   const auto accepted_at=backend.now_us();
+   if(n.rx.proof(accepted_at,t.state.active(),cancelling,t.control_busy,proof)&&ivars->boot.accept_drain(proof,accepted_at,n.rx.quiet_age_us(accepted_at)))result=archer::DriverBootDispatchResult::again;
   }
  }
  n.pumping=false;
@@ -153,7 +155,7 @@ void IMPL(ArcherUSB,BootTimerFired){
 }
 void ArcherUSB::StopBootDispatch(){
  if(!ivars)return;auto& n=ivars->boot_native;
- n.rx.abandon();n.dispatcher.abandon(ivars->boot);
+ ivars->boot_owner.fail();n.rx.abandon();n.dispatcher.abandon(ivars->boot);
  if(n.timer_stopping||(!n.timer&&!n.timer_action))return;
  n.timer_stopping=true;n.timer_held=true;retain();
  auto* queue=ivars->transport.queue;

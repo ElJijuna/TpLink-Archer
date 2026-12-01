@@ -57,11 +57,17 @@ public:
  }
  void close(){active_=false;hello_={};next_=0;}
  bool hello(BootIPCFrame& out)const{if(!active_)return false;out=hello_;return true;}
- bool status(const BootIPCFrame& request,BootIPCFrame& reply){
-  if(!active_||!next_||!valid_boot_ipc(request)||request.kind!=BootIPCKind::status||request.request!=next_||
-     request.registry!=hello_.registry||request.epoch!=hello_.epoch||request.instance!=hello_.instance||request.nonce!=hello_.nonce)return false;
-  reply=request;next_=next_==std::numeric_limits<std::uint64_t>::max()?0:next_+1;return true;
+ bool can_accept(const BootIPCFrame& request)const{
+  return active_&&next_&&valid_boot_ipc(request)&&request.kind!=BootIPCKind::hello&&request.request==next_&&
+    request.registry==hello_.registry&&request.epoch==hello_.epoch&&request.instance==hello_.instance&&request.nonce==hello_.nonce;
  }
+ bool accept(const BootIPCFrame& request){
+  if(!can_accept(request))return false;next_=next_==std::numeric_limits<std::uint64_t>::max()?0:next_+1;return true;
+ }
+ bool status(const BootIPCFrame& request,BootIPCFrame& reply){
+  if(request.kind!=BootIPCKind::status||!accept(request))return false;reply=request;return true;
+ }
+
 };
 struct BootClientIdentity {const char* team=nullptr;const char* application=nullptr;bool driver_access=false;};
 inline bool boot_string_equal(const char* a,const char* b){if(!a||!b)return false;for(unsigned i=0;i<256;++i){if(a[i]!=b[i])return false;if(!a[i])return true;}return false;}

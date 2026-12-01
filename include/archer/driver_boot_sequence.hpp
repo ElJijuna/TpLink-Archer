@@ -11,6 +11,11 @@ struct DriverBootDrainProof {
  bool control_pending=false,aborted=false;
 };
 struct DriverBootCommitProof {std::uint64_t epoch=0;bool durable=false,fence_clean=false;unsigned reserved=0,available=0;};
+struct DriverBootBoundaryFacts {
+ bool cold_verified=false,windows_restored=false;
+ unsigned firmware_frames=0,bb_writes=0;std::uint32_t firmware_control=0,bb_control=0;
+ DriverBootDrainProof drain{};std::uint64_t quiet_age_at_accept_us=0;
+};
 enum class DriverBootPhase {idle,opening,download,post,restore_rf,verify,await_drain,restore_wlan,await_commit,complete,failed};
 enum class DriverBootError {none,admission,images,bb_table,window,firmware,post,verify,drain,cancelled,disconnected,clock};
 class DriverBootSequence {
@@ -19,7 +24,8 @@ class DriverBootSequence {
  std::array<DriverFirmwareImage,2> images_{};DriverBBTable table_{};
  std::uint64_t epoch_=0,ticket_=1,last_=0,post_deadline_=0,drain_deadline_=0;
  DriverFirmwareAction pending_{},inner_{};unsigned post_=0,verify_=0;std::uint32_t scratch_=0;
- bool cancelled_=false,drain_verified_=false;
+ bool cancelled_=false,drain_verified_=false,cold_verified_=false;
+ std::uint32_t verified_fw_=0,verified_bb_=0;DriverBootDrainProof accepted_drain_{};std::uint64_t drain_age_=0;
  void error(DriverBootError e){if(error_==DriverBootError::none)error_=e;}
  void rf_close(std::uint64_t now){
   if(!windows_.close_rf(now,error_==DriverBootError::none)){windows_.abandon();phase_=DriverBootPhase::failed;return;}
@@ -79,6 +85,7 @@ public:
     const auto a=windows_.next(now);if(a.kind!=DriverFirmwareActionKind::none)return tagged(a);
     if(windows_.ready()){
      if(cancelled_){error(DriverBootError::cancelled);rf_close(now);continue;}
+     cold_verified_=true;
      if(!firmware_.begin(images_,epoch_,now)){error(DriverBootError::firmware);rf_close(now);continue;}
      phase_=DriverBootPhase::download;continue;
     }
@@ -142,20 +149,24 @@ public:
    if(bad||cancelled_){error(cancelled_?DriverBootError::cancelled:phase==DriverBootPhase::post?DriverBootError::post:DriverBootError::verify);}
    else if(phase==DriverBootPhase::post){if(pending_.kind==DriverFirmwareActionKind::read)scratch_=value;++post_;}
    else if((value&(verify_?0x300007u:0xc00003fu))!=(verify_?0x300007u:0xc000022u))error(DriverBootError::verify);
-   else ++verify_;
+   else {if(verify_)verified_bb_=value;else verified_fw_=value;++verify_;}
   }else return false;
   if(!consumed)return false;pending_={};inner_={};
   if(phase==DriverBootPhase::download&&firmware_.error()!=DriverFirmwareError::none){error(cancelled_?DriverBootError::cancelled:DriverBootError::firmware);rf_close(now);}
   if((phase==DriverBootPhase::post||phase==DriverBootPhase::verify)&&error_!=DriverBootError::none){if(phase==DriverBootPhase::post)rf_close(now);else wlan_close(now);}
   return true;
  }
- bool accept_drain(DriverBootDrainProof proof,std::uint64_t now){
+ bool accept_drain(DriverBootDrainProof proof,std::uint64_t now,std::uint64_t quiet_age_at_accept_us=0){
   if(phase_!=DriverBootPhase::await_drain||proof.epoch!=epoch_||now<last_)return false;last_=now;
   if(now>=drain_deadline_||proof.discarded>1024||proof.aborted)error(DriverBootError::drain);
   if(proof.active_requests||proof.cancel_pending||proof.control_pending)return false;
-  if(error_==DriverBootError::none&&proof.quiet_us<250000)return false;
-  drain_verified_=error_==DriverBootError::none;
+  if(error_==DriverBootError::none&&(proof.quiet_us<250000||proof.quiet_us>3000000||quiet_age_at_accept_us>10000))return false;
+  drain_verified_=error_==DriverBootError::none;accepted_drain_=proof;drain_age_=quiet_age_at_accept_us;
   wlan_close(now);return true;
+ }
+ bool boundary(DriverBootBoundaryFacts& out)const{
+  if(phase_!=DriverBootPhase::await_commit||error_!=DriverBootError::none||!cold_verified_||!drain_verified_||!windows_.restored()||!firmware_.done()||pending_.kind!=DriverFirmwareActionKind::none)return false;
+  out={cold_verified_,windows_.restored(),firmware_.frames_sent(),table_.count,verified_fw_,verified_bb_,accepted_drain_,drain_age_};return true;
  }
  bool commit(DriverBootCommitProof proof){
   if(phase_!=DriverBootPhase::await_commit||proof.epoch!=epoch_||!proof.durable||!proof.fence_clean||proof.reserved!=2||proof.available!=254)return false;

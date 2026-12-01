@@ -284,3 +284,40 @@ abrió ni se instaló un controlador. No hay llamada desde la UI. El adaptador e
 síncrono y aún no tiene deadline cancelable del lado anfitrión. Falta el canal de
 comandos de lease/commit con el coordinador y la recuperación fría DIRTY.
 Evidencia: [etapa202](../research/driverkit-stage202-observation.json).
+
+## Propietario y commit del controlador — etapa203
+
+`DriverBootOwner` vincula un único lease a binding/nonce/UUID/generación/digest y
+bloquea reclamación o commit repetidos. El coordinador produce hechos de frontera
+solo en await_commit: descarga, controles verificados, drenaje y ventanas restauradas.
+El reporte192 (tag6) los vincula al lease. Commit exige ese reporte, generación+1,
+un digest CLEAN nuevo y frontera real todavía válida. Un hash representa la
+persistencia declarada por la app autorizada; no es una firma ni acceso a disco
+por parte de DriverKit. La ruta de bootstrap no envía H2C.
+
+Los selectores2 prepare/3 query/4 commit/5 cancel están implementados, pero bloqueados
+por `archer_boot_commands_enabled=false` tanto en el UserClient como en el puente.
+Team/App ID y pins continúan sin configurar. El adaptador202 sigue siendo de solo
+metadatos. No hay llamada desde la UI ni arranque desde Start. Un ACK de prepare o
+cancel no significa restauración ni CLEAN. Cerrar la conexión cancela su propietario;
+otra conexión no puede apropiárselo. Los helpers de registros/bulk excluyen I/O
+ordinario mientras el lease esté reclamado, incluso después de fallo o commit,
+hasta un futuro traspaso autorizado al controlador de radio/red.
+
+```sh
+sh driverkit/test_owner.sh
+sh driverkit/test_boot_sequence.sh
+sh driverkit/test_rx_drain.sh
+sh driverkit/test_dispatcher.sh
+sh driverkit/build.sh
+python3 driverkit/verify_bundle.py
+bash desktop/build.sh
+```
+
+218 pruebas Swift y simulación cruzada: DIRTY con fsync → C++ bootstrap simulado →
+reporte192 → CLEAN con fsync → commit C++ único. Fixture independiente, truncamientos,
+nonce/lease/época ajenos y controles de fase/replay pasan con ASan/UBSan en C++.
+También pasan las regresiones y compilación ARM/Intel. No hubo UserClient instalado,
+IOConnect real, USB ni transmisión. Faltan adaptador anfitrión de control con plazos,
+conexión firmada, recuperación DIRTY y activación revisada antes de probar por hardware.
+Evidencia: [etapa203](../research/driverkit-stage203-observation.json).

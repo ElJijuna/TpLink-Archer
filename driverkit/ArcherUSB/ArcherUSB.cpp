@@ -51,6 +51,7 @@ struct USBBackend {
 #include "USBTransport.inc"
 #include "FirmwareCore.hpp"
 #include "ClientIdentity.hpp"
+#include "archer/driver_boot_owner.hpp"
 #include "ArcherControlClient.h"
 #include "archer/driver_boot_dispatcher.hpp"
 #include "archer/driver_boot_rx_drain.hpp"
@@ -72,6 +73,7 @@ struct ArcherUSB_IVars {
  archer::UsbServiceLifecycle<USBBackend> lifecycle;
  USBTransport transport;
  archer::DriverBootSequence boot;
+ archer::DriverBootOwner boot_owner;
  BootNativeState boot_native;
  std::uint64_t registry_id=0;std::array<std::uint8_t,16> service_instance{};
  bool super_started=false,stop_requested=false,stop_held=false;
@@ -186,17 +188,21 @@ static kern_return_t register_transfer(ArcherUSB* owner,USBTransport& t,bool wri
 }
 kern_return_t ArcherUSB::ReadRegister(std::uint32_t address,std::uint32_t width,std::uint32_t* value){
  if(!ivars||!value)return kIOReturnBadArgument;
+ if(!ivars->transport.on_queue()||!ivars->boot_owner.allows_boot_io(ivars->boot_native.pumping))return kIOReturnBusy;
  std::uint32_t result=0;const auto status=register_transfer(this,ivars->transport,false,address,width,result);
  if(!status)*value=result;return status;
 }
 kern_return_t ArcherUSB::WriteRegister(std::uint32_t address,std::uint32_t width,std::uint32_t value){
- if(!ivars)return kIOReturnNotReady;return register_transfer(this,ivars->transport,true,address,width,value);
+ if(!ivars)return kIOReturnNotReady;
+ if(!ivars->transport.on_queue()||!ivars->boot_owner.allows_boot_io(ivars->boot_native.pumping))return kIOReturnBusy;
+ return register_transfer(this,ivars->transport,true,address,width,value);
 }
 kern_return_t ArcherUSB::SubmitBulk(std::uint8_t endpoint,const std::uint8_t* data,
  std::uint32_t length,std::uint32_t timeoutMS,std::uint64_t* ticket){
  if(!ivars||!ticket)return kIOReturnBadArgument;*ticket=0;
  auto& t=ivars->transport;
  if(!t.on_queue()||!t.state.running()||!ivars->lifecycle.accepts_io()||t.fault)return kIOReturnNotReady;
+ if(!ivars->boot_owner.allows_boot_io(ivars->boot_native.pumping))return kIOReturnBusy;
  unsigned pipe=archer::service_endpoints.size();
  for(unsigned i=0;i<archer::service_endpoints.size();++i)if(archer::service_endpoints[i]==endpoint)pipe=i;
  if(pipe==archer::service_endpoints.size()||!length||length>archer::usb_transport_capacity||!timeoutMS||timeoutMS>2000||(!(endpoint&0x80)&&!data))return kIOReturnBadArgument;
@@ -248,6 +254,7 @@ kern_return_t ArcherUSB::CopyBulkResult(std::uint64_t ticket,std::int32_t* statu
  std::uint8_t* output,std::uint32_t capacity,std::uint32_t* actual){
  if(!ivars||!status||!actual)return kIOReturnBadArgument;auto& t=ivars->transport;
  if(!t.on_queue()||!t.state.running())return kIOReturnNotReady;
+ if(!ivars->boot_owner.allows_boot_io(ivars->boot_native.pumping))return kIOReturnBusy;
  const auto i=t.state.index(ticket);const auto* slot=t.state.slot(i);
  if(!slot)return kIOReturnBadArgument;
  if(slot->phase!=archer::TransferPhase::complete)return kIOReturnNotReady;
@@ -263,6 +270,7 @@ kern_return_t ArcherUSB::CopyBulkResult(std::uint64_t ticket,std::int32_t* statu
 kern_return_t ArcherUSB::ReleaseBulk(std::uint64_t ticket){
  if(!ivars)return kIOReturnNotReady;auto& t=ivars->transport;
  if(!t.on_queue()||!t.state.running())return kIOReturnNotReady;
+ if(!ivars->boot_owner.allows_boot_io(ivars->boot_native.pumping))return kIOReturnBusy;
  const auto i=t.state.index(ticket);const auto* slot=t.state.slot(i);
  if(!slot)return kIOReturnBadArgument;
  if(slot->phase!=archer::TransferPhase::complete)return kIOReturnNotReady;
@@ -320,3 +328,5 @@ kern_return_t ArcherUSB::CopyIPCBinding(std::uint64_t* registry,std::uint64_t* e
  if(!t.on_queue()||!t.state.running()||t.fault||ivars->stop_requested||!ivars->lifecycle.accepts_io())return kIOReturnNotReady;
  *registry=ivars->registry_id;*epoch=t.state.epoch();std::copy(ivars->service_instance.begin(),ivars->service_instance.end(),instance);return 0;
 }
+
+#include "BootLease.inc"
