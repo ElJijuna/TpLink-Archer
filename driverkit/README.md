@@ -321,3 +321,35 @@ También pasan las regresiones y compilación ARM/Intel. No hubo UserClient inst
 IOConnect real, USB ni transmisión. Faltan adaptador anfitrión de control con plazos,
 conexión firmada, recuperación DIRTY y activación revisada antes de probar por hardware.
 Evidencia: [etapa203](../research/driverkit-stage203-observation.json).
+
+## Flujo anfitrión y worker con plazos — etapa204
+
+`BootControlConnection` implementa prepare tras DIRTY durable, consultas136/192 y
+commit tras CLEAN durable, con ACK exacto, identidad estable y ningún reenvío de OUT.
+Un fallo desde que comienza a persistirse CLEAN se conserva como commitUncertain;
+no se deshace el registro ni se adopta un lease después de reiniciar. Cancel ACK no
+significa restauración. La sesión exitosa conserva conexión y lock para un futuro
+traspaso explícito a radio/red y se cierra asíncronamente.
+
+`BootControlRunner` mantiene una operación por instancia. Timeout/cancelación se
+publican sin liberar un RPC, cierre o fsync que siga pendiente; el worker conserva
+los recursos hasta su retorno. Las respuestas tardías no avanzan el protocolo ni
+cambian el resultado ya publicado. Las consultas pendientes usan nuevos contadores
+y espera interrumpible, sin repetir prepare/commit. El cierre tardío conserva su
+error y nunca vuelve a consumir el mismo derecho de conexión.
+
+```sh
+bash desktop/test_control.sh
+bash desktop/test_connection.sh
+bash desktop/test_session_store.sh
+sh driverkit/test_owner.sh
+bash desktop/build.sh
+```
+
+90 comprobaciones nuevas, relojes deterministas, timer real e integración con el
+núcleo C++ simulado pasan; también las regresiones y la compilación ARM/Intel.
+No se probó Kernel/UserClient real. BootControlPolicy y disponibilidad del backend
+siguen deshabilitadas, sin pins de control; el gate nativo203 también sigue false.
+No hay llamada desde la UI, arranque real ni interfaz Ethernet. Faltan recuperación
+DIRTY, suspensión/terminación y validación con una versión firmada antes de activar.
+Evidencia: [etapa204](../research/driverkit-stage204-observation.json).
