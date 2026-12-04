@@ -6,3 +6,5 @@ inline constexpr archer::BootClientPolicy archer_client_policy{"",""};
 
 // Separate activation from metadata identity/provisioning. No current boot RPC is enabled.
 inline constexpr bool archer_boot_commands_enabled=false;
+// Reading fixed boot controls is separately disabled pending signed hardware validation.
+inline constexpr bool archer_boot_observation_enabled=false;

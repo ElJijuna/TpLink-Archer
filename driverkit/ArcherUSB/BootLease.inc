@@ -1,5 +1,6 @@
 // In-process bridge only. The user client supplies its own nonce after OS
 // authorization; no ownership or live-binding facts are accepted from the wire.
+#include "archer/driver_boot_observation_ipc.hpp"
 static kern_return_t lease_live(ArcherUSB* service,const std::uint8_t* bytes,unsigned length,
  const std::uint8_t* nonce,unsigned nonce_length,archer::BootIPCFrame& request,archer::BootIPCFrame& live){
  if(!nonce||nonce_length!=16||!archer::decode_boot_ipc(bytes,length,request))return kIOReturnBadArgument;
@@ -49,4 +50,23 @@ kern_return_t ArcherUSB::CopyIPCLeaseBoundary(const std::uint8_t* bytes,std::uin
 void ArcherUSB::DropIPCLease(const std::uint8_t* nonce,std::uint32_t length){
  if(!ivars||!ivars->transport.on_queue()||ivars->stop_requested)return;
  if(ivars->boot_owner.drop(nonce,length))CancelBootDispatch();
+}
+kern_return_t ArcherUSB::CopyIPCControls(const std::uint8_t* bytes,std::uint32_t length,const std::uint8_t* nonce,std::uint32_t nonce_length,std::uint8_t* output,std::uint32_t capacity){
+ if(!archer_boot_observation_enabled)return kIOReturnUnsupported;
+ if(!ivars||!output||capacity!=archer::boot_observation_bytes)return kIOReturnBadArgument;
+ archer::BootObservationIPC report;archer::BootIPCFrame live;
+ auto status=lease_live(this,bytes,length,nonce,nonce_length,report.identity,live);if(status)return status;
+ if(report.identity.kind!=archer::BootIPCKind::status)return kIOReturnBadArgument;
+ const auto& t=ivars->transport;
+ if(t.state.active()||t.control_busy||t.has_actions()||ivars->boot_owner.phase()!=archer::BootOwnerPhase::idle||
+    ivars->boot.phase()!=archer::DriverBootPhase::idle||ivars->boot_native.pumping||ivars->boot_native.queued)return kIOReturnBusy;
+ const auto started=clock_gettime_nsec_np(CLOCK_UPTIME_RAW)/1000;
+ std::uint32_t classification=0;
+ status=ReadBootControls(report.controls.data(),6,&classification);if(status)return status;
+ const auto finished=clock_gettime_nsec_np(CLOCK_UPTIME_RAW)/1000;
+ if(finished<started||finished-started>1500000)return kIOReturnTimeout;
+ archer::BootIPCFrame after;
+ status=lease_live(this,bytes,length,nonce,nonce_length,report.identity,after);if(status)return status;
+ report.classification=archer::DriverBootControls(classification);report.elapsed_us=finished-started;
+ return archer::encode_boot_observation(report,output,capacity)?0:kIOReturnError;
 }

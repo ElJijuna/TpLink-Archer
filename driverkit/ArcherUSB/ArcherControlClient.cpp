@@ -2,6 +2,7 @@
 #include "ArcherUSB.h"
 #include "ClientIdentity.hpp"
 #include "archer/driver_boot_boundary_ipc.hpp"
+#include "archer/driver_boot_observation_ipc.hpp"
 #include <DriverKit/IOLib.h>
 #include <DriverKit/IODispatchQueue.h>
 #include <DriverKit/OSDictionary.h>
@@ -68,10 +69,11 @@ kern_return_t ArcherControlClient::ExternalMethod(std::uint64_t selector,IOUserC
  (void)dispatch;(void)target;(void)reference;
  if(!ivars||!ivars->authorized||!ivars->provider)return kIOReturnNotPermitted;
  if(!authorized_client(this)){ivars->authorized=false;ivars->session.close();ivars->provider->DropIPCLease(ivars->nonce.data(),16);return kIOReturnNotPermitted;}
- if(selector>5||(selector>=2&&!archer_boot_commands_enabled))return kIOReturnUnsupported;
+ if(selector>6||(selector>=2&&selector<=5&&!archer_boot_commands_enabled)||(selector==6&&!archer_boot_observation_enabled))return kIOReturnUnsupported;
+ const auto maximum=selector==3?archer::boot_boundary_bytes:selector==6?archer::boot_observation_bytes:archer::boot_ipc_bytes;
  if(!arguments||arguments->version!=kIOUserClientMethodArgumentsCurrentVersion||arguments->completion||
     arguments->scalarInputCount||arguments->scalarOutputCount||arguments->structureInputDescriptor||
-    arguments->structureOutputDescriptor||arguments->structureOutputMaximumSize!=(selector==3?archer::boot_boundary_bytes:archer::boot_ipc_bytes))return kIOReturnBadArgument;
+    arguments->structureOutputDescriptor||arguments->structureOutputMaximumSize!=maximum)return kIOReturnBadArgument;
  const auto input_size=arguments->structureInput?arguments->structureInput->getLength():0;
  if(input_size!=(selector?archer::boot_ipc_bytes:0))return kIOReturnBadArgument;
  IODispatchQueue* queue=nullptr;auto status=ivars->provider->CopyDispatchQueue(kIOServiceDefaultQueueName,&queue);
@@ -89,7 +91,7 @@ kern_return_t ArcherControlClient::ExternalMethod(std::uint64_t selector,IOUserC
  if(!selector){if(!archer::encode_boot_ipc(existing,bytes.data(),bytes.size()))return kIOReturnError;}
  else{
   if(!archer::decode_boot_ipc(static_cast<const std::uint8_t*>(arguments->structureInput->getBytesNoCopy()),input_size,request))return kIOReturnBadArgument;
-  const auto expected=(selector==1||selector==3)?archer::BootIPCKind::status:selector==2?archer::BootIPCKind::prepare:selector==4?archer::BootIPCKind::commit:archer::BootIPCKind::cancel;
+  const auto expected=(selector==1||selector==3||selector==6)?archer::BootIPCKind::status:selector==2?archer::BootIPCKind::prepare:selector==4?archer::BootIPCKind::commit:archer::BootIPCKind::cancel;
   if(request.kind!=expected||!ivars->session.can_accept(request))return kIOReturnNotPermitted;
   if(!archer::encode_boot_ipc(request,bytes.data(),bytes.size()))return kIOReturnBadArgument;
  }
@@ -104,6 +106,10 @@ kern_return_t ArcherControlClient::ExternalMethod(std::uint64_t selector,IOUserC
     auto* boundary=OSData::withBytes(report.data(),report.size());
     if(boundary){output->release();output=boundary;}else status=kIOReturnNoMemory;
    }
+  }else if(selector==6){
+   std::array<std::uint8_t,archer::boot_observation_bytes> report{};
+   status=usb->CopyIPCControls(bytes.data(),archer::boot_ipc_bytes,ivars->nonce.data(),16,report.data(),report.size());
+   if(!status){auto* observed=OSData::withBytes(report.data(),report.size());if(observed){output->release();output=observed;}else status=kIOReturnNoMemory;}
   }else status=usb->ApplyIPCLease(std::uint32_t(selector),bytes.data(),std::uint32_t(archer::boot_ipc_bytes),ivars->nonce.data(),16);
   if(status){
    output->release();ivars->authorized=false;ivars->session.close();usb->DropIPCLease(ivars->nonce.data(),16);return status;

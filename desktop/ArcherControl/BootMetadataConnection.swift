@@ -91,14 +91,15 @@ final class IOKitBootMetadataBackend:BootMetadataBackend {
 final class BootMetadataConnection {
     private let backend:BootMetadataBackend
     private let pins:BootDriverPins
+    private let now:()->UInt64
     private var service:UInt32=0,connection:UInt32=0
     private var expected:BootServiceIdentity?
     private var peer:BootMetadataPeer?
     private let mutex=NSLock()
     private var lastCloseError:Int32=0
     var closeError:Int32 {mutex.lock();defer{mutex.unlock()};return lastCloseError}
-    init(service:UInt32,backend:BootMetadataBackend=IOKitBootMetadataBackend(),pins:BootDriverPins = .compiled) throws {
-        self.backend=backend;self.pins=pins
+    init(service:UInt32,backend:BootMetadataBackend=IOKitBootMetadataBackend(),pins:BootDriverPins = .compiled,now:@escaping ()->UInt64={DispatchTime.now().uptimeNanoseconds}) throws {
+        self.backend=backend;self.pins=pins;self.now=now
         // The current build rejects before any IOKit operation.
         guard pins.configured else {throw BootConnectionError.unconfigured}
         guard service != 0 else {throw BootConnectionError.identity}
@@ -140,6 +141,26 @@ final class BootMetadataConnection {
             let result=backend.call(connection,selector:1,input:request)
             try peer.acceptStatus(checked(result));try checkIdentity()
             return try peer.hello.deviceBinding()
+        }catch{invalidate();throw error}
+    }
+    // Blocking fixed-register query: caller must use a worker, never the UI queue.
+    // Its result is diagnostic only and cannot mint a persistent recovery receipt.
+    func observeBootControls() throws -> BootControlsObservation {
+        mutex.lock();defer{mutex.unlock()}
+        guard connection != 0,let peer=peer else {throw BootConnectionError.closed}
+        guard let observation=backend as? BootObservationBackend,observation.observationAvailable else {throw BootConnectionError.unsupported}
+        do {
+            let started=now()
+            try checkIdentity();let request=try peer.statusRequest()
+            let result=observation.call(connection,selector:6,input:request)
+            guard result.status==0 else {throw BootConnectionError.system("observation",result.status)}
+            guard result.actual==BootControlsObservation.byteCount,result.bytes.count==result.actual else {throw BootConnectionError.badOutput}
+            let report=try BootControlsObservation.decode(result.bytes)
+            guard try report.identity.encoded()==request else {throw BootIPCError.wrongSession}
+            try peer.acceptStatus(report.identity.encoded());try checkIdentity()
+            let finished=now()
+            guard finished>=started,finished-started<=2_000_000_000 else {throw BootConnectionError.badOutput}
+            return report
         }catch{invalidate();throw error}
     }
 }
