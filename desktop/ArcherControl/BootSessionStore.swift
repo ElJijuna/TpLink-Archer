@@ -60,6 +60,18 @@ enum BootStoreError: Error {
     case system(String, Int32), invalidDirectory, invalidFile, corrupted, blocked
     case busy, poisoned, wrongLease, invalidBoundary, generationExhausted, closed
 }
+// Diagnostic evidence only: CLEAN describes the durable host record, not a
+// confirmed remote commit. A snapshot never authorizes USB access or recovery.
+struct BootSessionSnapshot: Equatable {
+    enum Phase: Equatable { case empty, dirty, cleanRecorded }
+    let phase: Phase
+    let generation: UInt64
+    let binding: BootDeviceBinding?
+    let reserved: Int
+    let available: Int
+    let recordSHA256: String?
+    let hasActiveLease: Bool
+}
 private struct BootDiskRecord: Codable {
     let schema: Int
     let generation: UInt64
@@ -208,6 +220,16 @@ final class BootSessionStore {
         guard fcntl(installed,F_FULLFSYNC)==0 else {throw BootStoreError.system("flush installed metadata",errno)}
         try checkpoint("state.afterMetadataFlush")
         record=value;recordBytes=bytes
+    }
+    func snapshot() throws -> BootSessionSnapshot {
+        mutex.lock();defer{mutex.unlock()};try ensureReady()
+        guard let value=record,let bytes=recordBytes else {
+            return BootSessionSnapshot(phase:.empty,generation:0,binding:nil,reserved:0,available:0,recordSHA256:nil,hasActiveLease:false)
+        }
+        let reserved=value.ledger.dropFirst(8).filter{$0==1}.count
+        return BootSessionSnapshot(phase:value.phase=="DIRTY" ? .dirty:.cleanRecorded,
+            generation:value.generation,binding:value.binding,reserved:reserved,available:256-reserved,
+            recordSHA256:Self.hash(bytes),hasActiveLease:active != nil)
     }
     func prepare(binding: BootDeviceBinding, connectionNonce: Data? = nil) throws -> PersistentBootLease {
         mutex.lock();defer{mutex.unlock()};try ensureReady()

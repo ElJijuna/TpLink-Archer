@@ -25,24 +25,37 @@ import CryptoKit
         }
         let root=try temporary();defer{try? FileManager.default.removeItem(at:root)}
         var store:BootSessionStore?=try BootSessionStore(directory:root)
+        let empty=try store!.snapshot()
+        check(empty.phase == .empty && empty.generation==0 && empty.binding==nil && empty.recordSHA256==nil,"empty snapshot is not a fabricated clean lease")
+        check(empty.reserved==0 && empty.available==0 && !empty.hasActiveLease,"empty snapshot grants no sequence capacity")
         rejects("exclusive lock"){_ = try BootSessionStore(directory:root)}
         let device=binding(),lease=try store!.prepare(binding:device)
         let dirty=try dirtyBytes(root)
+        let dirtySnapshot=try store!.snapshot()
+        check(dirtySnapshot.phase == .dirty && dirtySnapshot.binding==device && dirtySnapshot.generation==1 && dirtySnapshot.hasActiveLease,"active DIRTY diagnostic")
+        check(dirtySnapshot.reserved==2 && dirtySnapshot.available==254,"diagnostic ledger counts")
+        check(dirtySnapshot.recordSHA256==SHA256.hash(data:dirty).map{String(format:"%02x",$0)}.joined(),"snapshot pins exact envelope bytes")
+        check(try! dirtyBytes(root)==dirty,"snapshot does not write state")
         check(String(data:dirty,encoding:.utf8)!.contains("sha256"),"checksummed envelope")
         rejects("second admission"){_ = try store!.prepare(binding:device)}
         let foreign=PersistentBootLease(id:UUID(),binding:device,generation:lease.generation)
         rejects("foreign commit"){_ = try store!.commit(report(foreign))}
         let receipt=try store!.commit(report(lease));check(receipt.reserved==2&&receipt.available==254&&receipt.generation==2,"durable commit counts")
+        let cleanSnapshot=try store!.snapshot()
+        check(cleanSnapshot.phase == .cleanRecorded && cleanSnapshot.generation==2 && !cleanSnapshot.hasActiveLease,"CLEAN recorded without claiming remote ACK")
         rejects("duplicate commit"){_ = try store!.commit(report(lease))}
         let archives=try FileManager.default.contentsOfDirectory(atPath:root.path).filter{$0.hasPrefix("archive-")}
         check(archives.count==1,"dirty record archived")
         check(try! Data(contentsOf:root.appendingPathComponent(archives[0]))==dirty,"archive preserves exact bytes")
         store=nil;store=try BootSessionStore(directory:root)
+        check(try! store!.snapshot()==cleanSnapshot,"restart preserves diagnostic but does not adopt lease")
         rejects("restart cannot replay commit"){_ = try store!.commit(report(lease))}
         rejects("same USB enumeration cannot restart boot"){_ = try store!.prepare(binding:binding(device.registryID))}
         let second=try store!.prepare(binding:binding(101));check(second.generation==3,"new physical binding advances generation")
         store=nil
         store=try BootSessionStore(directory:root)
+        let restartedDirty=try store!.snapshot()
+        check(restartedDirty.phase == .dirty && restartedDirty.generation==3 && !restartedDirty.hasActiveLease,"restarted DIRTY remains distinct from active lease")
         rejects("dirty restart blocks new binding"){_ = try store!.prepare(binding:binding(102))};store=nil
         // Every invalid boundary remains DIRTY and cannot be corrected into a later commit.
         for index in 0..<8 {
@@ -106,7 +119,17 @@ import CryptoKit
             let dir=try temporary();defer{try? FileManager.default.removeItem(at:dir)}
             let s=try BootSessionStore(directory:dir)
             let lock=dir.appendingPathComponent("owner.lock");try FileManager.default.removeItem(at:lock);try Data().write(to:lock)
+            rejects("diagnostic rejects replaced lock"){_ = try s.snapshot()}
             rejects("lock replacement"){_ = try s.prepare(binding:binding())}
+        }
+        do {
+            let dir=try temporary();defer{try? FileManager.default.removeItem(at:dir)}
+            let s=try BootSessionStore(directory:dir);_ = try s.prepare(binding:binding())
+            let original=try dirtyBytes(dir)
+            try Data("invalid".utf8).write(to:dir.appendingPathComponent("boot-session.json"))
+            rejects("diagnostic refuses externally modified state"){_ = try s.snapshot()}
+            try original.write(to:dir.appendingPathComponent("boot-session.json"))
+            rejects("diagnostic remains poisoned after replacement is restored"){_ = try s.snapshot()}
         }
         do {
             let dir=try temporary();defer{try? FileManager.default.removeItem(at:dir)}
