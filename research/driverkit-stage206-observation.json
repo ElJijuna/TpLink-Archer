@@ -1,0 +1,28 @@
+{
+  "stage": 206,
+  "date": "2026-12-03",
+  "status": "registry_observer_implemented_no_recovery_authorization",
+  "observer_checks": 51,
+  "store_checks": 117,
+  "module_architectures": [
+    "arm64",
+    "x86_64"
+  ],
+  "live_registry_read": true,
+  "cold_profile_verified": false,
+  "dirty_recovery_implemented": false,
+  "usb_requests": 0,
+  "network_submissions": 0,
+  "control_enabled": false,
+  "research_ledger_modified": false,
+  "research_progress": 66,
+  "sha256": {
+    "desktop/ArcherControl/BootUSBObservation.swift": "6ebac78f83cea582ae1142264c4b8c7fc2957f123caaa74faf0d5d88586bf4d6",
+    "desktop/Tests/BootUSBObservationTests.swift": "436294d3484fbdc090c506e4d7d9d17ac5d5480abbdf7988cc766cda2d46a6bd",
+    "desktop/test_usb_observation.sh": "736cbad1a3684fccf0aa0ab405bb1d45390c3d2aa38628be1ac78fbe24bd55c6",
+    "artifacts/driverkit-stage206-usb-observation-tests.log": "2a8a5988f5f2fb392ed8ba81a18c4d8ca0d4b3e051c637612007d8bb8c5cba3c",
+    "artifacts/driverkit-stage206-store-tests.log": "3b9e8ef9781d4c631689d13c1a1fb110dc37aa39f594a4ccdc4c28d155728613",
+    "artifacts/driverkit-stage206-build.log": "8328aa5deaa5d0a5584a00148a92102d0019e59c0b60a3693a791f776e5d7b98",
+    "artifacts/driverkit-stage206-registry.json": "80b6d1c494c4658e799df5fd6c4b0d69c717375ac77da119a2a3daff5dd14f4b"
+  }
+}
