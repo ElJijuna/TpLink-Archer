@@ -1,0 +1,62 @@
+{
+  "stage": 207,
+  "date": "2026-12-12",
+  "status": "session_bound_fixed_control_observation_implemented_disabled",
+  "swift_observation_checks": 230,
+  "cpp_sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "regressions": {
+    "metadata_connection": 91,
+    "control_runner": 90,
+    "boundary": 218,
+    "ipc_swift": 160
+  },
+  "architectures": [
+    "arm64",
+    "x86_64"
+  ],
+  "native_endpoint_hardware_tested": false,
+  "native_observation_gate": false,
+  "host_observation_backend_available": false,
+  "driver_pins_configured": false,
+  "ui_uses_observation": false,
+  "dirty_recovery_implemented": false,
+  "dext_installed": false,
+  "live_registry_read": true,
+  "usb_requests": 0,
+  "network_submissions": 0,
+  "research_ledger_modified": false,
+  "research_progress": 66,
+  "sha256": {
+    "include/archer/driver_boot_observation_ipc.hpp": "7400b0409d46a4f52e744dd5b65772aa2672f98f878d234e7a3c0264631bd72e",
+    "desktop/ArcherControl/BootObservationIPC.swift": "ea3f86d029e40697ccb22c716fa6bcf1712839d1bdb3d2aac65e381038521d7a",
+    "desktop/ArcherControl/BootMetadataConnection.swift": "9e849969a0a93677a7ed51d1542438b5889ab3a1baa217a8f3e565a35cfc2792",
+    "driverkit/ArcherUSB/ArcherControlClient.cpp": "ab9f8d085fa092c38c38e720135bc1759cf3d07d30cccbef2a08f73853f510c1",
+    "driverkit/ArcherUSB/ArcherUSB.iig": "26c81ba253d983d39e19eb373a0ec31d45e7779e407703289c5e4c9398ae54c7",
+    "driverkit/ArcherUSB/BootLease.inc": "0080bb55a350e350e3e642503e152656a0c8d4db92da6a8680b2067d8b747de6",
+    "driverkit/ArcherUSB/ClientIdentity.hpp": "2b4cbff07064cce7cfa9199697d7b33d740ebdd0881a22f5895d03ad8d747a9a",
+    "driverkit/verify_bundle.py": "4e5a904168be92927f59fc5d63f45091a614c651b248a1953e9f84ca3ebf4f13",
+    "desktop/Tests/BootObservationTests.swift": "3634a48f52754143f7bf138eb7748cb3a42dd950eb47bdaea11af9b35d8d48ea",
+    "tests/driver_boot_observation_test.cpp": "ea487fdc4d0338e7e308f35092ed8cef68fad15612e50544a41147510989e247",
+    "tests/fixtures/boot-observation-stage207.bin": "7f97231dbcf9234ef2ab284dd392b349710d3e9078aad5407709469e0cb3c96b",
+    "driverkit/test_observation.sh": "1762e5f1ae58d18e07afe87f8d7f0b9d98266454c0d2acfcf6ad7c71dcb977b0",
+    "desktop/test_connection.sh": "2dcc00c55b4288408f784d60aa3cb2cbc2d961b950e9fd6c9204e5c7834b2336",
+    "desktop/test_control.sh": "ea3e36bd9e82dbe0793d7dc5f187ee424125135bf9c812f8f66ad87907498ca3",
+    "driverkit/test_owner.sh": "798135263a2501b4b75c31b0a6e3b855c0f4ffb8242158c24f5e23465aeb2baa",
+    "artifacts/driverkit-stage207-build.log": "988df555ae13041b3b5a7febfc2054a7774bbf0425c660bac7b72ecf23f23997",
+    "artifacts/driverkit-stage207-desktop-build.log": "7103339f8eed274531317812805364464648c89bc9b9ca29f5d3b6d6b1102765",
+    "artifacts/driverkit-stage207-observation-tests.log": "38671a5e5b8fc70dc15da5b91100d13e23af7dca892c31ef1a6a52df7fc8a183",
+    "artifacts/driverkit-stage207-connection-tests.log": "679cd70a7a0eaa81b5524bfde715b8ab7dc1efea619293f6ee1d23976c2a30a5",
+    "artifacts/driverkit-stage207-control-tests.log": "019a14385c62d0fd88913aeaf417666209a3fb57e7f3900069b938fcc7ea76ed",
+    "artifacts/driverkit-stage207-bundle.log": "a013461abf691eea28f1f9c5366f5c319cea1240a6ccba4516632e528a79abda",
+    "artifacts/driverkit-stage207-classifier-tests.log": "df34382a6cd816453f512f8a8ec5cc36772df43a71d0ad01444dfb660d326f41",
+    "artifacts/driverkit-stage207-ipc-tests.log": "0492ccbb5aee6d55a61f72419b2e3d689faa48e0b6414686ee39c81858f58e7c",
+    "artifacts/driverkit-stage207-owner-tests.log": "fa82aae31fe377761eab17e61f403c71dccfc15796e80a1193740cc004f81016",
+    "artifacts/driverkit-stage207-desktop-bundle.log": "9cb483fd3739db2602d4c5bf672f4af954dc6dad82b36e8642b034af58f11c11",
+    "artifacts/driverkit-stage207-registry.json": "70437f4744d56810ac1c36aaf18d570c555361835a7b2b7b44e4ceb5b6daa3d2",
+    "artifacts/driverkit-stage207-ArcherUSB": "bd7fd19ab0d5d598269cedcda7fcc4200465f7071a256672358d0d6dcf9df225",
+    "artifacts/driverkit-stage207-ArcherControl": "dbb74cac30f91394f6f95e9a88a8eed84864ccb89c4f85225fdd56fb22481569"
+  }
+}
