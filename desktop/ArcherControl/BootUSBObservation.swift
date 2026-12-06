@@ -89,6 +89,23 @@ final class BootUSBObservation {
     }
     func poll() throws -> Snapshot {
         mutex.lock();defer{mutex.unlock()}
+        return try pollLocked()
+    }
+    // Bracket a diagnostic query with fresh inventory, without accepting a
+    // caller-constructed snapshot as evidence. No recovery capability is minted.
+    func inspectWiFi<T>(priorInterface:UInt64,_ inspect:(BootUSBDevice)throws->T) throws -> T {
+        mutex.lock();defer{mutex.unlock()}
+        do {
+            guard priorInterface==self.priorInterface else {throw BootUSBObservationError.invalidBaseline}
+            let before=try pollLocked()
+            guard before.state == .newWiFi,let device=before.candidate else {throw BootUSBObservationError.staleSession}
+            let result=try inspect(device)
+            let after=try pollLocked()
+            guard after.state == .newWiFi,after.candidate==device else {throw BootUSBObservationError.staleSession}
+            return result
+        }catch{state = .invalid;candidate=nil;throw error}
+    }
+    private func pollLocked() throws -> Snapshot {
         guard state != .invalid else {throw BootUSBObservationError.invalidBaseline}
         do {
             let devices=try backend.devices(),time=now()
