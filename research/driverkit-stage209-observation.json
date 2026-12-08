@@ -1,0 +1,42 @@
+{
+  "stage": 209,
+  "date": "2026-12-12",
+  "status": "durable_recovery_transaction_implemented_test_authorization_only",
+  "recovery_checks": 93,
+  "regressions": {
+    "store": 117,
+    "assessment": 58,
+    "control_runner": 90
+  },
+  "production_recovery_enabled": false,
+  "production_authorization_issuer_exists": false,
+  "negative_production_compile_check_passed": true,
+  "app_architectures": [
+    "arm64",
+    "x86_64"
+  ],
+  "app_local_signature_verified": true,
+  "dext_rebuilt": false,
+  "ui_uses_recovery": false,
+  "runner_uses_recovery": false,
+  "real_iokit_connection": false,
+  "real_registry_read": false,
+  "usb_requests": 0,
+  "network_submissions": 0,
+  "research_ledger_modified": false,
+  "research_progress": 66,
+  "sha256": {
+    "desktop/ArcherControl/BootSessionStore.swift": "32e4d6adf1a03d42ebbfaee63f2c356c93d5b831e28f87dc9dd728ce8273fa7c",
+    "desktop/Tests/BootRecoveryTransactionTests.swift": "79d40c9b6ae7d73978a4e9ba958fd6d58c01822a6731e313c55b7d69a23a4269",
+    "desktop/Tests/BootRecoveryProductionTests.swift": "f3098e8bd321ea93e98eb6b4ee1053d8e13ede31e4022bb83aba1fdfa5c87109",
+    "desktop/test_recovery_transaction.sh": "abb47fa9bb32dbc97fb6e15b6a8a6b0a077cd528967f70c39b19caebfbbc8b3d",
+    "artifacts/driverkit-stage209-recovery-tests.log": "f23d3ccfc2bf227a86826c166f53a96ee281da5c3cd9196c674279439890807f",
+    "artifacts/driverkit-stage209-production-compiler.log": "1888d482fd0dbab46720d58cfe4ec6b037f8f822037bdde21ff910cfddbb7ca1",
+    "artifacts/driverkit-stage209-store-tests.log": "3b9e8ef9781d4c631689d13c1a1fb110dc37aa39f594a4ccdc4c28d155728613",
+    "artifacts/driverkit-stage209-assessment-tests.log": "b134e1fec985599336b2c46974a6fab43b77d88e0c75348b75abc12d19508df4",
+    "artifacts/driverkit-stage209-control-tests.log": "019a14385c62d0fd88913aeaf417666209a3fb57e7f3900069b938fcc7ea76ed",
+    "artifacts/driverkit-stage209-desktop-build.log": "7103339f8eed274531317812805364464648c89bc9b9ca29f5d3b6d6b1102765",
+    "artifacts/driverkit-stage209-desktop-bundle.log": "9cb483fd3739db2602d4c5bf672f4af954dc6dad82b36e8642b034af58f11c11",
+    "artifacts/driverkit-stage209-ArcherControl": "dd61a6f98dac1bf474828bd8c4423ce4a38e29086ede40b0282dbc1b36357268"
+  }
+}
