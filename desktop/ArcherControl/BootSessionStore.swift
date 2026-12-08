@@ -59,6 +59,35 @@ struct BootBoundaryReport {
 enum BootStoreError: Error {
     case system(String, Int32), invalidDirectory, invalidFile, corrupted, blocked
     case busy, poisoned, wrongLease, invalidBoundary, generationExhausted, closed
+    case recoveryUnavailable, recoveryExpired
+}
+// No production issuer exists. In particular, a diagnostic assessment is not
+// accepted here. A future issuer must reserve the authenticated native session.
+final class BootRecoveryAuthorization {
+    fileprivate let storeID:UUID,previousHash:String,previousGeneration:UInt64
+    fileprivate let previousBinding:BootDeviceBinding,newBinding:BootDeviceBinding
+    fileprivate let nonce:Data
+    private let issuedAt:UInt64,expiresAt:UInt64,now:()->UInt64
+    private let mutex=NSLock()
+    private var consumed=false
+    private var lastTime:UInt64
+    fileprivate init(storeID:UUID,previousHash:String,previousGeneration:UInt64,previousBinding:BootDeviceBinding,newBinding:BootDeviceBinding,nonce:Data,issuedAt:UInt64,expiresAt:UInt64,now:@escaping ()->UInt64){
+        self.storeID=storeID;self.previousHash=previousHash;self.previousGeneration=previousGeneration
+        self.previousBinding=previousBinding;self.newBinding=newBinding;self.nonce=nonce
+        self.issuedAt=issuedAt;self.expiresAt=expiresAt;self.now=now
+        self.lastTime=issuedAt
+    }
+    fileprivate func ensureFresh() throws {
+        mutex.lock();defer{mutex.unlock()};try freshLocked()
+    }
+    private func freshLocked() throws {
+        let time=now();guard time>=issuedAt,time>=lastTime,time<expiresAt else {throw BootStoreError.recoveryExpired}
+        lastTime=time
+    }
+    fileprivate func consume() throws {
+        mutex.lock();defer{mutex.unlock()};guard !consumed else {throw BootStoreError.wrongLease}
+        consumed=true;try freshLocked()
+    }
 }
 // Diagnostic evidence only: CLEAN describes the durable host record, not a
 // confirmed remote commit. A snapshot never authorizes USB access or recovery.
@@ -88,6 +117,14 @@ private struct BootDiskEnvelope: Codable {
 }
 
 final class BootSessionStore {
+    static var recoveryTransactionsAvailable:Bool {
+        #if ARCHER_BOOT_RECOVERY_TESTING
+        return true
+        #else
+        return false
+        #endif
+    }
+    private let instanceID=UUID()
     private let directory: URL
     private var directoryFD: Int32 = -1
     private var lockFD: Int32 = -1
@@ -246,6 +283,38 @@ final class BootSessionStore {
         do {try persist(value)} catch {poisoned=true;throw error}
         active=lease;admissionMinted=false;return lease // Only after DIRTY and directory metadata are durable.
     }
+    func recover(_ authorization:BootRecoveryAuthorization) throws -> PersistentBootLease {
+        guard Self.recoveryTransactionsAvailable else {throw BootStoreError.recoveryUnavailable}
+        mutex.lock();defer{mutex.unlock()};try ensureReady()
+        guard active==nil,let prior=record,let bytes=recordBytes,prior.phase=="DIRTY" else {throw BootStoreError.blocked}
+        let target=authorization.newBinding,nonce=authorization.nonce
+        var instance=target.serviceInstance.uuid
+        let nonzeroInstance=withUnsafeBytes(of:&instance){$0.contains{$0 != 0}}
+        guard authorization.storeID==instanceID,authorization.previousHash==Self.hash(bytes),
+              authorization.previousGeneration==prior.generation,authorization.previousBinding==prior.binding,
+              target.registryID>0,target.transportEpoch>0,target.registryID != prior.binding.registryID,
+              nonzeroInstance,target.serviceInstance != prior.binding.serviceInstance,
+              nonce.count==16,nonce.contains(where:{$0 != 0}),nonce != prior.connectionNonce else {throw BootStoreError.wrongLease}
+        guard prior.generation<UInt64.max else {throw BootStoreError.generationExhausted}
+        try authorization.consume() // Spent before the first possible durable effect.
+        let lease=PersistentBootLease(id:UUID(),binding:target,generation:prior.generation+1)
+        let value=BootDiskRecord(schema:1,generation:lease.generation,phase:"DIRTY",leaseID:lease.id,binding:target,
+            ledger:Self.initialLedger,previousSHA256:Self.hash(bytes),connectionNonce:nonce)
+        do {try persist(value);try authorization.ensureFresh()}catch{poisoned=true;throw error}
+        active=lease;admissionMinted=false;return lease
+    }
+    #if ARCHER_BOOT_RECOVERY_TESTING
+    // Absent from production builds. This models a future native authorization;
+    // it never authenticates a device or turns a BootRecoveryAssessment into one.
+    func _testAuthorizeRecovery(binding:BootDeviceBinding,nonce:Data,lifetime:UInt64=2_000_000_000,now:@escaping ()->UInt64={DispatchTime.now().uptimeNanoseconds}) throws -> BootRecoveryAuthorization {
+        mutex.lock();defer{mutex.unlock()};try ensureReady()
+        guard let prior=record,let bytes=recordBytes,lifetime>0,lifetime<=5_000_000_000 else {throw BootStoreError.blocked}
+        let start=now(),end=start.addingReportingOverflow(lifetime)
+        guard !end.overflow else {throw BootStoreError.recoveryExpired}
+        return BootRecoveryAuthorization(storeID:instanceID,previousHash:Self.hash(bytes),previousGeneration:prior.generation,previousBinding:prior.binding,
+            newBinding:binding,nonce:nonce,issuedAt:start,expiresAt:end.partialValue,now:now)
+    }
+    #endif
     func admission(for lease:PersistentBootLease,connectionNonce:Data) throws -> PersistentBootAdmission {
         mutex.lock();defer{mutex.unlock()};try ensureReady()
         guard !admissionMinted,active==lease,record?.phase=="DIRTY",record?.generation==lease.generation,
