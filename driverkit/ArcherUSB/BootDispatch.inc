@@ -113,7 +113,7 @@ void ArcherUSB::BootPump(){
  if(!ivars)return;auto& t=ivars->transport;auto& n=ivars->boot_native;
  if(!t.on_queue()||ivars->stop_requested||n.pumping)return;
  const auto phase=ivars->boot.phase();
- if(phase==archer::DriverBootPhase::failed){ivars->boot_owner.fail();return;}
+ if(phase==archer::DriverBootPhase::failed){ivars->boot_owner.fail();ivars->recovery.fail();return;}
  if(phase==archer::DriverBootPhase::idle||phase==archer::DriverBootPhase::complete)return;
  TransportCallHold hold(this,t.active_calls);n.pumping=true;
  NativeBootBackend backend{this,t,n};auto result=n.dispatcher.pump(ivars->boot,backend);
@@ -155,7 +155,7 @@ void IMPL(ArcherUSB,BootTimerFired){
 }
 void ArcherUSB::StopBootDispatch(){
  if(!ivars)return;auto& n=ivars->boot_native;
- ivars->boot_owner.fail();n.rx.abandon();n.dispatcher.abandon(ivars->boot);
+ ivars->boot_owner.fail();ivars->recovery.fail();n.rx.abandon();n.dispatcher.abandon(ivars->boot);
  if(n.timer_stopping||(!n.timer&&!n.timer_action))return;
  n.timer_stopping=true;n.timer_held=true;retain();
  auto* queue=ivars->transport.queue;

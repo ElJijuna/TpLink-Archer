@@ -1,0 +1,59 @@
+{
+  "stage": 210,
+  "date": "2026-12-12",
+  "status": "native_recovery_reservation_implemented_localonly_disabled",
+  "native_model_checks": 222,
+  "sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "regressions": {
+    "host_transaction": 95,
+    "boundary": 218,
+    "dispatcher_terminal_barriers": 212,
+    "dispatcher_withheld_ack_checks": 636,
+    "control_runner": 90
+  },
+  "architectures": [
+    "arm64",
+    "x86_64"
+  ],
+  "dext_rebuilt": true,
+  "dext_installed": false,
+  "app_local_signature_verified": true,
+  "native_recovery_enabled": false,
+  "userclient_exposes_recovery": false,
+  "host_recovery_enabled": false,
+  "host_authorization_issuer_exists": false,
+  "native_handlers_hardware_tested": false,
+  "real_registry_read": false,
+  "real_iokit_connection": false,
+  "usb_requests": 0,
+  "network_submissions": 0,
+  "research_ledger_modified": false,
+  "research_progress": 66,
+  "sha256": {
+    "include/archer/driver_boot_recovery.hpp": "12f348039dd07653b57ada65ddcaffe7cd88ff10fa8ba9cb261b5f8ebe9d47d5",
+    "driverkit/ArcherUSB/ArcherUSB.cpp": "40fa8cb0fa85f38087d52285a9ca575992bed658171d349d79943bec805addb4",
+    "driverkit/ArcherUSB/ArcherUSB.iig": "4d732d2efd403a6481facf34a9526c506a3311114795fa6f094720ab641dfed7",
+    "driverkit/ArcherUSB/BootLease.inc": "9f577f8245d88e9522bbffc1971d47a525706ce4adb0a4f7b23fe529b426771d",
+    "driverkit/ArcherUSB/BootDispatch.inc": "3e6eb0d79c3438a70615a4f799fc79de7524db9b34d390d097e1a18693b63cc2",
+    "driverkit/ArcherUSB/ClientIdentity.hpp": "90b0543a14ea0a31af29981c5d3282ff80c0547de6c6a881e0e21e95faf15d7c",
+    "driverkit/verify_bundle.py": "435d9d43f2c4de11a9dc1000e8243987c19764d9e5ef2fe1e67e405780dff300",
+    "desktop/ArcherControl/BootSessionStore.swift": "72b369141afdc34a0ad4e08fd5b1c64ddd545f702a9308b61f911c5a92ae0290",
+    "desktop/Tests/BootRecoveryTransactionTests.swift": "3a158838b49be68b73f8e899130dfe9a97a213f18b9c150b41fb7053983a5415",
+    "tests/driver_boot_recovery_test.cpp": "33e1fee2f7b8416396e1132d99c3a415b8184924edee97233aa42734081974cb",
+    "driverkit/test_recovery.sh": "7f17abcbad86a394eb1bcfb95f80b70fed598520fabc24ee4c2ba370fa14ce06",
+    "artifacts/driverkit-stage210-recovery-tests.log": "507617ffd1a4f88636b02ce349802a86206961d7931f889e2e52afb9e173a91b",
+    "artifacts/driverkit-stage210-transaction-tests.log": "6292ca980eba28c1b0ba2eda8cf0ef750804fb1be0c80c06e561762b5c4c1b56",
+    "artifacts/driverkit-stage210-owner-tests.log": "fa82aae31fe377761eab17e61f403c71dccfc15796e80a1193740cc004f81016",
+    "artifacts/driverkit-stage210-dispatcher-tests.log": "c3a724f79effcc1da2181e37332761f8838051b4a15ce987ec04420f85baf302",
+    "artifacts/driverkit-stage210-control-tests.log": "019a14385c62d0fd88913aeaf417666209a3fb57e7f3900069b938fcc7ea76ed",
+    "artifacts/driverkit-stage210-build.log": "988df555ae13041b3b5a7febfc2054a7774bbf0425c660bac7b72ecf23f23997",
+    "artifacts/driverkit-stage210-bundle.log": "a013461abf691eea28f1f9c5366f5c319cea1240a6ccba4516632e528a79abda",
+    "artifacts/driverkit-stage210-desktop-build.log": "7103339f8eed274531317812805364464648c89bc9b9ca29f5d3b6d6b1102765",
+    "artifacts/driverkit-stage210-desktop-bundle.log": "9cb483fd3739db2602d4c5bf672f4af954dc6dad82b36e8642b034af58f11c11",
+    "artifacts/driverkit-stage210-ArcherUSB": "5f00b00ca378bc8c8c8b78ecfa314bd06abd868b6c0bcbdf6f44ffe7f4cd45a0",
+    "artifacts/driverkit-stage210-ArcherControl": "dd61a6f98dac1bf474828bd8c4423ce4a38e29086ede40b0282dbc1b36357268"
+  }
+}

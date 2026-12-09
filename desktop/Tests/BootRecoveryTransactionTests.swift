@@ -99,9 +99,9 @@ import Darwin
             rejects("CLEAN is not a DIRTY recovery source"){_ = try store.recover(cleanAuth)}
             check(try record(root)==before,"CLEAN preflight rejection does not write")
         }
-        do {
+        for generation in [UInt64.max,UInt64.max-1] {
             let root=try temporary();defer{try? FileManager.default.removeItem(at:root)}
-            _ = try dirty(root);var fields=try payload(record(root));fields["generation"]=NSNumber(value:UInt64.max);try install(fields,at:root)
+            _ = try dirty(root);var fields=try payload(record(root));fields["generation"]=NSNumber(value:generation);try install(fields,at:root)
             let before=try record(root),store=try BootSessionStore(directory:root)
             let auth=try store._testAuthorizeRecovery(binding:binding(22),nonce:nonce)
             rejects("generation overflow"){_ = try store.recover(auth)}

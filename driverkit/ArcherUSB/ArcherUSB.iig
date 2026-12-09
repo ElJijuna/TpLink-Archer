@@ -26,6 +26,8 @@ public:
     kern_return_t CopyIPCLeaseBoundary(const uint8_t *request, uint32_t length, const uint8_t *nonce, uint32_t nonceLength, uint8_t *output, uint32_t capacity) LOCALONLY;
     void DropIPCLease(const uint8_t *nonce, uint32_t length) LOCALONLY;
     kern_return_t CopyIPCControls(const uint8_t *request, uint32_t length, const uint8_t *nonce, uint32_t nonceLength, uint8_t *output, uint32_t capacity) LOCALONLY;
+    kern_return_t ReserveBootRecovery(const uint8_t *query, uint32_t length, const uint8_t *nonce, uint32_t nonceLength, const uint8_t *previous, uint32_t previousLength, uint8_t *ticket, uint32_t capacity) LOCALONLY;
+    kern_return_t ActivateBootRecovery(const uint8_t *request, uint32_t length, const uint8_t *nonce, uint32_t nonceLength, const uint8_t *ticket, uint32_t ticketLength) LOCALONLY;
     // In-process transport only. No user client or external arbitrary-register RPC.
     kern_return_t GetBoundFirmwarePlan(uint32_t *images, uint32_t *frames, uint32_t *bytes) LOCALONLY;
     kern_return_t ReadBootControls(uint32_t *values, uint32_t capacity, uint32_t *classification) LOCALONLY;

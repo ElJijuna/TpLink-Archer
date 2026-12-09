@@ -295,7 +295,7 @@ final class BootSessionStore {
               target.registryID>0,target.transportEpoch>0,target.registryID != prior.binding.registryID,
               nonzeroInstance,target.serviceInstance != prior.binding.serviceInstance,
               nonce.count==16,nonce.contains(where:{$0 != 0}),nonce != prior.connectionNonce else {throw BootStoreError.wrongLease}
-        guard prior.generation<UInt64.max else {throw BootStoreError.generationExhausted}
+        guard prior.generation<UInt64.max-1 else {throw BootStoreError.generationExhausted}
         try authorization.consume() // Spent before the first possible durable effect.
         let lease=PersistentBootLease(id:UUID(),binding:target,generation:prior.generation+1)
         let value=BootDiskRecord(schema:1,generation:lease.generation,phase:"DIRTY",leaseID:lease.id,binding:target,

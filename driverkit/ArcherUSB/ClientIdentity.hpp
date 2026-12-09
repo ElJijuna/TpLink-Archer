@@ -8,3 +8,4 @@ inline constexpr archer::BootClientPolicy archer_client_policy{"",""};
 inline constexpr bool archer_boot_commands_enabled=false;
 // Reading fixed boot controls is separately disabled pending signed hardware validation.
 inline constexpr bool archer_boot_observation_enabled=false;
+inline constexpr bool archer_boot_recovery_enabled=false;
