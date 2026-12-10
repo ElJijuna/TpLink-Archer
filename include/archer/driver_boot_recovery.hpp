@@ -3,6 +3,7 @@
 #include "archer/driver_boot_controls.hpp"
 namespace archer {
 inline constexpr unsigned boot_recovery_prior_bytes=88;
+inline constexpr std::uint64_t boot_recovery_lifetime_us=2000000;
 struct BootRecoveryPrior {
  std::uint64_t registry=0,epoch=0,generation=0;
  std::array<std::uint8_t,16> instance{},lease{};
@@ -17,6 +18,12 @@ inline bool decode_recovery_prior(const std::uint8_t* in,std::size_t size,BootRe
  BootRecoveryPrior p;p.registry=boot_get_le(in,8);p.epoch=boot_get_le(in+8,8);p.generation=boot_get_le(in+48,8);
  for(unsigned i=0;i<16;++i){p.instance[i]=in[16+i];p.lease[i]=in[32+i];}
  for(unsigned i=0;i<32;++i)p.digest[i]=in[56+i];if(!valid_recovery_prior(p))return false;out=p;return true;
+}
+inline bool encode_recovery_prior(const BootRecoveryPrior& p,std::uint8_t* out,std::size_t size){
+ if(!out||size!=boot_recovery_prior_bytes||!valid_recovery_prior(p))return false;
+ boot_put_le(out,p.registry,8);boot_put_le(out+8,p.epoch,8);boot_put_le(out+48,p.generation,8);
+ for(unsigned i=0;i<16;++i){out[16+i]=p.instance[i];out[32+i]=p.lease[i];}
+ for(unsigned i=0;i<32;++i)out[56+i]=p.digest[i];return true;
 }
 enum class BootRecoveryPhase {idle,held,consumed,failed};
 // Queue-confined native reservation. Prior disk facts are claims from the OS-
@@ -50,8 +57,8 @@ public:
      !valid_recovery_prior(prior)||prior.registry==live.registry||prior.instance==live.instance||
      !actual_quiescent||classify_driver_boot_controls(actual_controls)!=DriverBootControls::cold_controls_only||
      read_end<read_start||read_end-read_start>1500000||now<read_end||now-read_end>10000||
-     now>std::numeric_limits<std::uint64_t>::max()-2000000||!boot_nonzero(random_ticket.data(),16))return false;
-  query_=query;prior_=prior;ticket_=random_ticket;issued_=last_=now;expires_=now+2000000;phase_=BootRecoveryPhase::held;return true;
+     now>std::numeric_limits<std::uint64_t>::max()-boot_recovery_lifetime_us||!boot_nonzero(random_ticket.data(),16))return false;
+  query_=query;prior_=prior;ticket_=random_ticket;issued_=last_=now;expires_=now+boot_recovery_lifetime_us;phase_=BootRecoveryPhase::held;return true;
  }
  bool consume(const BootIPCFrame& prepare,const std::uint8_t* ticket,std::size_t size,std::uint64_t now){
   if(phase_!=BootRecoveryPhase::held||!fresh(now))return false;
