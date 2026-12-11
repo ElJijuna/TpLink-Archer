@@ -67,6 +67,8 @@ private final class RecoveryBackend:BootRecoveryControlBackend {
             if mode==0 {
                 try connection.reserveRecovery(store:store)
                 check(connection.phase == .recoveryReserved && connection.remoteRecoveryReservationAttempted,"reserved phase without boot")
+                rejects("production journal activation gate"){try connection.activateRecovery()}
+                check(!connection.recoveryJournalWriteStarted && !connection.remoteRecoveryActivationAttempted,"disabled activation has no durable or native effect")
                 check(try connection.recoveryRemainingNanoseconds()==2_000_000_000,"send-based budget retained")
                 rejects("duplicate reserve"){try connection.reserveRecovery(store:store)}
                 rejects("regular prepare cannot bypass held reservation"){try connection.begin(store:store)}

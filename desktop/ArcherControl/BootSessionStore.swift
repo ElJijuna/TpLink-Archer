@@ -61,8 +61,8 @@ enum BootStoreError: Error {
     case busy, poisoned, wrongLease, invalidBoundary, generationExhausted, closed
     case recoveryUnavailable, recoveryExpired
 }
-// No production issuer exists. In particular, a diagnostic assessment is not
-// accepted here. A future issuer must reserve the authenticated native session.
+// Only a sealed live-connection permit or the test-only factory can issue this.
+// Production transactions remain disabled pending signed hardware validation.
 final class BootRecoveryAuthorization {
     fileprivate let storeID:UUID,previousHash:String,previousGeneration:UInt64
     fileprivate let previousBinding:BootDeviceBinding,newBinding:BootDeviceBinding
@@ -325,6 +325,18 @@ final class BootSessionStore {
             ledger:Self.initialLedger,previousSHA256:Self.hash(bytes),connectionNonce:nonce)
         do {try persist(value);try authorization.ensureFresh()}catch{poisoned=true;throw error}
         active=lease;admissionMinted=false;return lease
+    }
+    func authorizeReservedRecovery(_ permit:BootRecoveryConnectionPermit) throws -> BootRecoveryAuthorization {
+        guard Self.recoveryTransactionsAvailable else {throw BootStoreError.recoveryUnavailable}
+        mutex.lock();defer{mutex.unlock()};try ensureReady()
+        let claim=permit.claim
+        guard active==nil,let prior=record,let bytes=recordBytes,prior.phase=="DIRTY",
+              claim.storeID==instanceID,claim.recordHash==Self.hash(bytes) else {throw BootStoreError.wrongLease}
+        // The connection already owns its mutex; this callback checks live
+        // identity/lifetime/budget without acquiring that mutex again.
+        let issued=try permit.consume(for:self)
+        return BootRecoveryAuthorization(storeID:instanceID,previousHash:claim.recordHash,previousGeneration:prior.generation,previousBinding:prior.binding,
+            newBinding:permit.binding,nonce:permit.nonce,issuedAt:issued,expiresAt:permit.deadline,now:permit.now)
     }
     #if ARCHER_BOOT_RECOVERY_TESTING
     // Absent from production builds. This models a future native authorization;

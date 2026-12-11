@@ -8,9 +8,23 @@ struct BootControlPolicy {
     static let compiled=BootControlPolicy(enabled:false,pins:BootDriverPins(hashes:[]))
 }
 enum BootControlError:Error {case disabled,wrongPhase,stopped,busy,timeout,cancelled,invalidDeadline}
-enum BootControlPhase {case connecting,connected,recoveryReserving,recoveryReserved,recoveryUncertain,prepared,waiting,boundaryReady,committing,complete,cancelRequested,abandoned,failed,commitUncertain,closed}
+enum BootControlPhase {case connecting,connected,recoveryReserving,recoveryReserved,recoveryPersisting,recoveryActivating,recoveryUncertain,prepared,waiting,boundaryReady,committing,complete,cancelRequested,abandoned,failed,commitUncertain,closed}
 protocol BootControlBackend:BootMetadataBackend {var bootCommandsAvailable:Bool {get}}
 protocol BootRecoveryControlBackend:BootControlBackend {var recoveryCommandsAvailable:Bool {get}}
+// Constructor is restricted to this file and the connection never exports a
+// permit. It is consumed synchronously while the connection owns its mutex.
+final class BootRecoveryConnectionPermit {
+    let claim:BootRecoveryStoreClaim,binding:BootDeviceBinding,nonce:Data,deadline:UInt64,now:()->UInt64
+    private let store:BootSessionStore,verify:()throws->UInt64
+    private let lock=NSLock();private var used=false
+    fileprivate init(store:BootSessionStore,claim:BootRecoveryStoreClaim,binding:BootDeviceBinding,nonce:Data,deadline:UInt64,now:@escaping()->UInt64,verify:@escaping()throws->UInt64){
+        self.store=store;self.claim=claim;self.binding=binding;self.nonce=nonce;self.deadline=deadline;self.now=now;self.verify=verify
+    }
+    func consume(for store:BootSessionStore)throws->UInt64{
+        lock.lock();defer{lock.unlock()}
+        guard !used,self.store === store else{throw BootStoreError.wrongLease};used=true;return try verify()
+    }
+}
 final class BootControlLifetime {
     private let lock=NSLock()
     private var stopped=false
@@ -54,6 +68,7 @@ final class BootControlConnection {
     private let now:()->UInt64
     private var recoveryStore:BootSessionStore?,recoveryClaim:BootRecoveryStoreClaim?,recoveryBudget:BootRecoveryBudget?
     private var recoverySubmitted=false
+    private var recoveryPersistenceStarted=false,recoveryDirtyWritten=false,recoveryActivationSubmitted=false
     private var value:BootControlPhase = .connecting
     private let onPhase:(BootControlPhase)->Void
     private func phase(_ new:BootControlPhase){value=new;onPhase(new)}
@@ -64,6 +79,9 @@ final class BootControlConnection {
     var durableCleanWritten:Bool {lock.lock();defer{lock.unlock()};return cleanWritten}
     var remoteCommitAttempted:Bool {lock.lock();defer{lock.unlock()};return commitSubmitted}
     var remoteRecoveryReservationAttempted:Bool {lock.lock();defer{lock.unlock()};return recoverySubmitted}
+    var recoveryJournalWriteStarted:Bool {lock.lock();defer{lock.unlock()};return recoveryPersistenceStarted}
+    var durableRecoveryDirtyWritten:Bool {lock.lock();defer{lock.unlock()};return recoveryDirtyWritten}
+    var remoteRecoveryActivationAttempted:Bool {lock.lock();defer{lock.unlock()};return recoveryActivationSubmitted}
     init(service:UInt32,backend:BootControlBackend=IOKitBootControlBackend(),policy:BootControlPolicy = .compiled,lifetime:BootControlLifetime=BootControlLifetime(),now:@escaping()->UInt64={DispatchTime.now().uptimeNanoseconds},onPhase:@escaping(BootControlPhase)->Void={_ in}) throws {
         self.backend=backend;self.policy=policy;self.lifetime=lifetime;self.onPhase=onPhase;self.now=now
         guard policy.enabled,policy.pins.configured,backend.bootCommandsAvailable else{throw BootControlError.disabled}
@@ -92,7 +110,7 @@ final class BootControlConnection {
         guard current==expected,policy.pins.accepts(current) else{throw BootConnectionError.identity}
     }
     private func call(_ selector:UInt32,_ input:Data,lengths:Set<Int>)throws->Data{
-        try lifetime.check();if selector==4{commitSubmitted=true};if selector==7{recoverySubmitted=true};let result=backend.call(connection,selector:selector,input:input);try lifetime.check()
+        try lifetime.check();if selector==4{commitSubmitted=true};if selector==7{recoverySubmitted=true};if selector==8{recoveryActivationSubmitted=true};let result=backend.call(connection,selector:selector,input:input);try lifetime.check()
         guard result.status==0 else{throw BootConnectionError.system("control method",result.status)}
         guard lengths.contains(result.actual),result.bytes.count==result.actual else{throw BootConnectionError.badOutput}
         return result.bytes
@@ -122,6 +140,30 @@ final class BootControlConnection {
         do{try checkIdentity();try store.validateRecoveryClaim(claim);try lifetime.check();return try budget.remainingNanoseconds(now:now())}
         catch{failed();throw error}
     }
+    func activateRecovery()throws{
+        lock.lock();defer{lock.unlock()}
+        guard value == .recoveryReserved,let budget=recoveryBudget,let store=recoveryStore,let claim=recoveryClaim,let hello=hello,next>0 else{throw BootControlError.wrongPhase}
+        guard BootSessionStore.recoveryTransactionsAvailable else{throw BootStoreError.recoveryUnavailable}
+        do{
+            try checkIdentity();try store.validateRecoveryClaim(claim)
+            let permit=BootRecoveryConnectionPermit(store:store,claim:claim,binding:try hello.deviceBinding(),nonce:hello.nonce,deadline:budget.deadlineNanoseconds,now:now,verify:{[unowned self] in
+                // Called only from the synchronous store issuer below.
+                try self.checkIdentity()
+                let time=self.now();_ = try budget.remainingNanoseconds(now:time);return time
+            })
+            let authorization=try store.authorizeReservedRecovery(permit)
+            try lifetime.check();phase(.recoveryPersisting);recoveryPersistenceStarted=true
+            let lease=try store.recover(authorization);self.lease=lease;recoveryDirtyWritten=true
+            try lifetime.check();_ = try budget.remainingNanoseconds(now:now())
+            let admission=try store.admission(for:lease,connectionNonce:hello.nonce);self.admission=admission
+            let prepared=try BootPreparedRequest(admission:admission,hello:hello,request:next)
+            let activation=try BootRecoveryActivateMessage(prepare:BootIPCFrame.decode(prepared.bytes),ticket:budget.receipt.ticket).encoded()
+            try checkIdentity();_ = try budget.remainingNanoseconds(now:now());try lifetime.check();phase(.recoveryActivating)
+            let reply=try call(8,activation,lengths:[152]);guard reply==activation else{throw BootIPCError.wrongSession}
+            try checkIdentity();_ = try budget.remainingNanoseconds(now:now());try advance();phase(.prepared)
+            recoveryBudget=nil;recoveryClaim=nil
+        }catch{failed();throw error}
+    }
     func begin(store:BootSessionStore)throws{
         lock.lock();defer{lock.unlock()};guard value == .connected,let hello=hello,next>0 else{throw BootControlError.wrongPhase}
         do {
@@ -146,6 +188,7 @@ final class BootControlConnection {
     func commit(store:BootSessionStore)throws->PersistentBootCommit{
         lock.lock();defer{lock.unlock()};guard value == .boundaryReady,let boundary=boundary,let hello=hello,next>0 else{throw BootControlError.wrongPhase}
         do{
+            if let held=recoveryStore,held !== store{throw BootStoreError.wrongLease}
             try checkIdentity();phase(.committing)
             try lifetime.check();commitPersistenceStarted=true;let receipt=try store.commit(boundary);cleanWritten=true;try lifetime.check()
             let request=try BootCommitRequest(receipt:receipt,hello:hello,request:next)
@@ -164,5 +207,5 @@ final class BootControlConnection {
             try checkIdentity();try advance();phase(.cancelRequested);invalidate()
         }catch{failed();throw error}
     }
-    func close(){lock.lock();defer{lock.unlock()};if value == .connected{phase(.closed)}else if [.recoveryReserving,.recoveryReserved].contains(value){phase(.recoveryUncertain)}else if [.prepared,.waiting,.boundaryReady,.committing].contains(value){phase(commitPersistenceStarted ? .commitUncertain:.abandoned)};invalidate()}
+    func close(){lock.lock();defer{lock.unlock()};if value == .connected{phase(.closed)}else if [.recoveryReserving,.recoveryReserved,.recoveryPersisting,.recoveryActivating].contains(value){phase(.recoveryUncertain)}else if [.prepared,.waiting,.boundaryReady,.committing].contains(value){phase(commitPersistenceStarted ? .commitUncertain:.abandoned)};invalidate()}
 }

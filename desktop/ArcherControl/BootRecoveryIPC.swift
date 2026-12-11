@@ -73,7 +73,7 @@ private enum BootRecoveryWire {
 // is deducted, without comparing DriverKit and host absolute clocks.
 final class BootRecoveryBudget {
     let receipt:BootRecoveryReceiptMessage
-    private let deadline:UInt64
+    let deadlineNanoseconds:UInt64
     private var last:UInt64
     private var valid=true
     private let mutex=NSLock()
@@ -82,11 +82,11 @@ final class BootRecoveryBudget {
         guard try receipt.reservation.encoded()==requestData else{throw BootIPCError.wrongSession}
         let end=sentAt.addingReportingOverflow(receipt.grantMicroseconds*1000)
         guard !end.overflow,receivedAt>=sentAt,receivedAt<end.partialValue else{throw BootIPCError.exhausted}
-        self.receipt=receipt;deadline=end.partialValue;last=receivedAt
+        self.receipt=receipt;deadlineNanoseconds=end.partialValue;last=receivedAt
     }
     func remainingNanoseconds(now:UInt64) throws ->UInt64 {
         mutex.lock();defer{mutex.unlock()}
-        guard valid,now>=last,now<deadline else{valid=false;throw BootIPCError.exhausted}
-        last=now;return deadline-now
+        guard valid,now>=last,now<deadlineNanoseconds else{valid=false;throw BootIPCError.exhausted}
+        last=now;return deadlineNanoseconds-now
     }
 }
