@@ -89,6 +89,13 @@ final class BootRecoveryAuthorization {
         consumed=true;try freshLocked()
     }
 }
+// Read-only claim bound to this store instance and exact record. It is not an
+// authorization and cannot be passed to recover().
+final class BootRecoveryStoreClaim {
+    let priorBytes:Data
+    fileprivate let storeID:UUID,recordHash:String
+    fileprivate init(priorBytes:Data,storeID:UUID,recordHash:String){self.priorBytes=priorBytes;self.storeID=storeID;self.recordHash=recordHash}
+}
 // Diagnostic evidence only: CLEAN describes the durable host record, not a
 // confirmed remote commit. A snapshot never authorizes USB access or recovery.
 struct BootSessionSnapshot: Equatable {
@@ -267,6 +274,22 @@ final class BootSessionStore {
         return BootSessionSnapshot(phase:value.phase=="DIRTY" ? .dirty:.cleanRecorded,
             generation:value.generation,binding:value.binding,reserved:reserved,available:256-reserved,
             recordSHA256:Self.hash(bytes),hasActiveLease:active != nil)
+    }
+    func recoveryClaim() throws -> BootRecoveryStoreClaim {
+        mutex.lock();defer{mutex.unlock()};try ensureReady()
+        guard active==nil,let prior=record,let bytes=recordBytes,prior.phase=="DIRTY",prior.generation<UInt64.max-1 else {throw BootStoreError.blocked}
+        var data=Data()
+        func put(_ value:UInt64){for i in 0..<8{data.append(UInt8(truncatingIfNeeded:value>>(8*i)))}}
+        put(prior.binding.registryID);put(prior.binding.transportEpoch)
+        var instance=prior.binding.serviceInstance.uuid,lease=prior.leaseID.uuid
+        data.append(withUnsafeBytes(of:&instance){Data($0)});data.append(withUnsafeBytes(of:&lease){Data($0)})
+        put(prior.generation);data.append(contentsOf:SHA256.hash(data:bytes))
+        return BootRecoveryStoreClaim(priorBytes:data,storeID:instanceID,recordHash:Self.hash(bytes))
+    }
+    func validateRecoveryClaim(_ claim:BootRecoveryStoreClaim) throws {
+        mutex.lock();defer{mutex.unlock()};try ensureReady()
+        guard active==nil,record?.phase=="DIRTY",let bytes=recordBytes,
+              claim.storeID==instanceID,claim.recordHash==Self.hash(bytes) else {throw BootStoreError.wrongLease}
     }
     func prepare(binding: BootDeviceBinding, connectionNonce: Data? = nil) throws -> PersistentBootLease {
         mutex.lock();defer{mutex.unlock()};try ensureReady()

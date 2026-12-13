@@ -1,0 +1,44 @@
+{
+  "stage": 212,
+  "date": "2026-12-12",
+  "status": "host_reservation_connection_store_claim_and_retention_implemented_disabled",
+  "recovery_connection_checks": 70,
+  "regressions": {
+    "control_runner": 90,
+    "store": 117,
+    "recovery_transaction": 95
+  },
+  "app_architectures": [
+    "arm64",
+    "x86_64"
+  ],
+  "app_local_signature_verified": true,
+  "dext_rebuilt": false,
+  "recovery_backend_available": false,
+  "production_recovery_transaction_enabled": false,
+  "production_authorization_issuer_exists": false,
+  "connection_activates_recovery": false,
+  "runner_uses_recovery": false,
+  "ui_uses_recovery": false,
+  "real_iokit_connection": false,
+  "real_registry_read": false,
+  "usb_requests": 0,
+  "network_submissions": 0,
+  "research_ledger_modified": false,
+  "research_progress": 66,
+  "sha256": {
+    "desktop/ArcherControl/BootSessionStore.swift": "ad6b0eb6d263281e55f714f47ef8b705ac5b18d251a29ec9ab22448b07c46327",
+    "desktop/ArcherControl/BootControlConnection.swift": "705d3d634cfe289138f3e536a9c40020f440dfabb3088c4a103fbc223d8039f1",
+    "desktop/ArcherControl/BootRecoveryControlBackend.swift": "ae991d126396864402f6747fb49f4340d74a36f47923e02778fb7c8f3c829379",
+    "desktop/Tests/BootRecoveryConnectionTests.swift": "3971eda0ca8c298ad327f1709673bb64032121398167ef4f35bd27d945f63943",
+    "desktop/test_recovery_connection.sh": "b66ae9b1dcccf20112b410925fc2b56802c312b091c34b6863d06f2159a8ceb8",
+    "desktop/test_control.sh": "51d7a2ceb8fba44ade450325464435f206846dbd2241520b13e0dadc7046dc70",
+    "artifacts/driverkit-stage212-recovery-connection-tests.log": "4d254abcb099b3e29e4b653fb0f0dde198cbf07bf251b5644659551c2642dfdf",
+    "artifacts/driverkit-stage212-control-tests.log": "019a14385c62d0fd88913aeaf417666209a3fb57e7f3900069b938fcc7ea76ed",
+    "artifacts/driverkit-stage212-store-tests.log": "3b9e8ef9781d4c631689d13c1a1fb110dc37aa39f594a4ccdc4c28d155728613",
+    "artifacts/driverkit-stage212-transaction-tests.log": "6292ca980eba28c1b0ba2eda8cf0ef750804fb1be0c80c06e561762b5c4c1b56",
+    "artifacts/driverkit-stage212-desktop-build.log": "7103339f8eed274531317812805364464648c89bc9b9ca29f5d3b6d6b1102765",
+    "artifacts/driverkit-stage212-desktop-bundle.log": "9cb483fd3739db2602d4c5bf672f4af954dc6dad82b36e8642b034af58f11c11",
+    "artifacts/driverkit-stage212-ArcherControl": "2abf4d825cce28a575d0fdf086f080394af403d682e26cc673ec160e35b2fffa"
+  }
+}
