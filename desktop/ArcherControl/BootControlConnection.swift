@@ -71,6 +71,7 @@ final class BootControlConnection {
     private var recoveryPersistenceStarted=false,recoveryDirtyWritten=false,recoveryActivationSubmitted=false
     private var value:BootControlPhase = .connecting
     private let onPhase:(BootControlPhase)->Void
+    private let onRecoveryDeadline:(UInt64)->Void,onCloseResult:(Int32)->Void
     private func phase(_ new:BootControlPhase){value=new;onPhase(new)}
     private var closeFault:Int32=0
     var closeError:Int32 {lock.lock();defer{lock.unlock()};return closeFault}
@@ -82,8 +83,8 @@ final class BootControlConnection {
     var recoveryJournalWriteStarted:Bool {lock.lock();defer{lock.unlock()};return recoveryPersistenceStarted}
     var durableRecoveryDirtyWritten:Bool {lock.lock();defer{lock.unlock()};return recoveryDirtyWritten}
     var remoteRecoveryActivationAttempted:Bool {lock.lock();defer{lock.unlock()};return recoveryActivationSubmitted}
-    init(service:UInt32,backend:BootControlBackend=IOKitBootControlBackend(),policy:BootControlPolicy = .compiled,lifetime:BootControlLifetime=BootControlLifetime(),now:@escaping()->UInt64={DispatchTime.now().uptimeNanoseconds},onPhase:@escaping(BootControlPhase)->Void={_ in}) throws {
-        self.backend=backend;self.policy=policy;self.lifetime=lifetime;self.onPhase=onPhase;self.now=now
+    init(service:UInt32,backend:BootControlBackend=IOKitBootControlBackend(),policy:BootControlPolicy = .compiled,lifetime:BootControlLifetime=BootControlLifetime(),now:@escaping()->UInt64={DispatchTime.now().uptimeNanoseconds},onRecoveryDeadline:@escaping(UInt64)->Void={_ in},onCloseResult:@escaping(Int32)->Void={_ in},onPhase:@escaping(BootControlPhase)->Void={_ in}) throws {
+        self.backend=backend;self.policy=policy;self.lifetime=lifetime;self.onPhase=onPhase;self.now=now;self.onRecoveryDeadline=onRecoveryDeadline;self.onCloseResult=onCloseResult
         guard policy.enabled,policy.pins.configured,backend.bootCommandsAvailable else{throw BootControlError.disabled}
         onPhase(.connecting);try lifetime.check();guard service != 0 else{throw BootConnectionError.identity}
         try backend.retainService(service);self.service=service
@@ -100,7 +101,7 @@ final class BootControlConnection {
     }
     deinit{invalidate()}
     private func invalidate(){
-        if connection != 0{let right=connection;connection=0;let error=backend.close(right);if closeFault==0{closeFault=error}}
+        if connection != 0{let right=connection;connection=0;let error=backend.close(right);if closeFault==0{closeFault=error};onCloseResult(error)}
         if service != 0{let held=service;service=0;backend.releaseService(held)}
         recoveryBudget=nil;recoveryClaim=nil;recoveryStore=nil // Only after close actually returns.
     }
@@ -110,7 +111,9 @@ final class BootControlConnection {
         guard current==expected,policy.pins.accepts(current) else{throw BootConnectionError.identity}
     }
     private func call(_ selector:UInt32,_ input:Data,lengths:Set<Int>)throws->Data{
-        try lifetime.check();if selector==4{commitSubmitted=true};if selector==7{recoverySubmitted=true};if selector==8{recoveryActivationSubmitted=true};let result=backend.call(connection,selector:selector,input:input);try lifetime.check()
+        try lifetime.check()
+        if selector==8,let budget=recoveryBudget{_ = try budget.remainingNanoseconds(now:now())}
+        if selector==4{commitSubmitted=true};if selector==7{recoverySubmitted=true};if selector==8{recoveryActivationSubmitted=true};let result=backend.call(connection,selector:selector,input:input);try lifetime.check()
         guard result.status==0 else{throw BootConnectionError.system("control method",result.status)}
         guard lengths.contains(result.actual),result.bytes.count==result.actual else{throw BootConnectionError.badOutput}
         return result.bytes
@@ -127,6 +130,11 @@ final class BootControlConnection {
             var query=hello;query.kind = .status;query.request=next
             let request=try BootRecoveryReserveMessage(query:query,prior:BootRecoveryPriorMessage(claim.priorBytes)).encoded()
             try checkIdentity();try lifetime.check();let sent=now()
+            let (end,overflow)=sent.addingReportingOverflow(BootRecoveryReceiptMessage.nominalGrantMicroseconds*1000)
+            guard !overflow else{throw BootControlError.invalidDeadline}
+            onRecoveryDeadline(end) // Arm the independent watchdog BEFORE RPC7.
+            let admissionTime=now()
+            guard admissionTime>=sent,admissionTime<end else{throw BootControlError.timeout}
             let response=try call(7,request,lengths:[248])
             try checkIdentity();try store.validateRecoveryClaim(claim)
             let budget=try BootRecoveryBudget(receiptData:response,requestData:request,sentAt:sent,receivedAt:now())

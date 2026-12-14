@@ -14,6 +14,7 @@ final class ActivationBackend:BootRecoveryControlBackend {
     private let lock=NSLock();private var calls=[UInt32]()
     var selectors:[UInt32]{lock.lock();defer{lock.unlock()};return calls}
     var pipe=false
+    var pendingBoundaryPolls=0
     private var child:Process?,input:Pipe?,output:Pipe?
     init(_ root:URL)throws{model=try ControlTestBackend(root:root)}
     func retainService(_ s:UInt32)throws{try model.retainService(s)}
@@ -61,8 +62,11 @@ final class ActivationBackend:BootRecoveryControlBackend {
                     for i in 0..<8{reply.append(UInt8(truncatingIfNeeded:UInt64(2_000_000)>>(8*i)))}
                 case 8:reply=bytes
                 case 3:
-                    var header=prepared!;header.request=frame.request;reply=try header.encoded();reply[10]=6;reply[12]=192
-                    let fixture=try Data(contentsOf:URL(fileURLWithPath:"tests/fixtures/boot-boundary-stage203.bin"));reply.append(fixture[136..<192])
+                    if pendingBoundaryPolls>0{pendingBoundaryPolls-=1;reply=bytes}
+                    else{
+                        var header=prepared!;header.request=frame.request;reply=try header.encoded();reply[10]=6;reply[12]=192
+                        let fixture=try Data(contentsOf:URL(fileURLWithPath:"tests/fixtures/boot-boundary-stage203.bin"));reply.append(fixture[136..<192])
+                    }
                 case 4:
                     precondition(controlPhase(model.root)=="CLEAN" && frame.digest==Data(SHA256.hash(data:persisted)));reply=bytes
                 default:fatalError("unsupported recovery test command")

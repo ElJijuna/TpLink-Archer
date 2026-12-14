@@ -36,12 +36,13 @@ struct BootRecoveryReceiptMessage {
     let ticket:Data
     let grantMicroseconds:UInt64
     static let byteCount=248
+    static let nominalGrantMicroseconds:UInt64=2_000_000
     static func decode(_ input:Data) throws ->Self {
         _ = try BootRecoveryWire.common(input,size:byteCount,tag:9,kind:.status)
         let b=[UInt8](input);var reserve=Data(b[0..<224]);reserve[10]=8;reserve[12]=224
         let reservation=try BootRecoveryReserveMessage.decode(reserve),ticket=Data(b[224..<240])
         var grant:UInt64=0;for i in 0..<8{grant |= UInt64(b[240+i])<<(8*i)}
-        guard ticket.contains(where:{$0 != 0}),grant==2_000_000 else{throw BootIPCError.malformed}
+        guard ticket.contains(where:{$0 != 0}),grant==nominalGrantMicroseconds else{throw BootIPCError.malformed}
         return Self(reservation:reservation,ticket:ticket,grantMicroseconds:grant)
     }
 }

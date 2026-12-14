@@ -1,4 +1,6 @@
 import Foundation
+// cancel must not invoke the action inline. An already queued action may still
+// execute after cancellation, so consumers also guard their state atomically.
 protocol BootDeadlineToken:AnyObject {func cancel()}
 protocol BootDeadlineScheduler:AnyObject {
     var now:UInt64 {get}
