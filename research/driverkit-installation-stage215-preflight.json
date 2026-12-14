@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-14",
+  "operation": "driver_installation_preflight",
+  "status": "blocked_missing_provisioning_and_install_host",
+  "code_signing_identity_available_outside_sandbox": true,
+  "standard_provisioning_profile_counts": {
+    "MobileDevice": 0,
+    "XcodeUserData": 0
+  },
+  "app_signature": "adhoc",
+  "app_team_identifier_present": false,
+  "dext_signed": false,
+  "dext_embedded_profile_present": false,
+  "app_embeds_dext": false,
+  "installed_system_extensions": 0,
+  "sip": "enabled_unchanged",
+  "activation_request_submitted": false,
+  "installation_attempted": false,
+  "physical_boot_test": "not_run",
+  "physical_recovery_test": "not_run",
+  "physical_disconnect_test": "not_run",
+  "usb_requests": 0,
+  "network_submissions": 0,
+  "sha256": {
+    "build/Archer Control.app/Contents/MacOS/ArcherControl": "e97787fae95dafb02a3ce3a24dd721558b7021cf5e6d7c4f11ccc2c7b1b0006f",
+    "build/driverkit/service/ArcherUSB.dext/Contents/MacOS/ArcherUSB": "7427160211f96c0474992c94dc9c1b91a433239e5f0f15b2c3ccc04cff42d9d7",
+    "driverkit/ArcherUSB/ClientIdentity.hpp": "90b0543a14ea0a31af29981c5d3282ff80c0547de6c6a881e0e21e95faf15d7c"
+  }
+}
