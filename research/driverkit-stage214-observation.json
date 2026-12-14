@@ -1,0 +1,61 @@
+{
+  "stage": 214,
+  "date": "2026-12-13",
+  "status": "recovery_worker_integration_complete_software_validated_production_disabled",
+  "worker_integration_complete": true,
+  "worker_checks": 163,
+  "regressions": {
+    "normal_control": 90,
+    "activation": 64,
+    "recovery_connection": 72,
+    "transaction": 95,
+    "store": 117
+  },
+  "independent_reservation_watchdog": true,
+  "overall_watchdog": true,
+  "real_system_watchdog_tested_with_simulated_rpc": true,
+  "unique_result_and_retirement_tested": true,
+  "implicit_success_cleanup_tested": true,
+  "production_worker_denied_before_iokit": true,
+  "cpp_model_sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "app_architectures": [
+    "arm64",
+    "x86_64"
+  ],
+  "app_local_signature_verified": true,
+  "runner_uses_recovery": true,
+  "ui_uses_recovery": false,
+  "production_recovery_enabled": false,
+  "dext_rebuilt": false,
+  "dext_installed": false,
+  "real_iokit_connection": false,
+  "real_registry_read": false,
+  "usb_requests": 0,
+  "network_submissions": 0,
+  "research_ledger_modified": false,
+  "research_progress": 66,
+  "sha256": {
+    "desktop/ArcherControl/BootControlRunner.swift": "c95bc6ed9a70e7fb4f405e911b14a6bd5eade58d7b0691b8f3938c2db4357a34",
+    "desktop/ArcherControl/BootControlConnection.swift": "3753c78f401e462e1f8dc79efb543d7a44f9befb36eccce5ac91c685a36b553e",
+    "desktop/ArcherControl/BootRecoveryIPC.swift": "c1a86e5ba58dcffd3689f1ac8aa3c39ac9b92ad4c72fc0b348e3ad6011eb3a1c",
+    "desktop/ArcherControl/BootDeadlines.swift": "7a2a59b34eb7ac14819ac36942d2ae3beebf34723f04b1fc87eaaea26aae79b6",
+    "desktop/Tests/BootRecoveryWorkerFixture.swift": "87c4b95382ea87e6e845a853e821e25c7d9d3cf7159086a8645ff4d395e4fbe0",
+    "desktop/Tests/BootRecoveryWorkerTests.swift": "cf6ed19002d99d941887a013828d1b796eb2b1a4da230fa9725a969240a1f290",
+    "desktop/Tests/BootRecoveryActivationFixture.swift": "7dd4df0e6cbae6d8556c3a5ab97710fc32f96542096663fe6bd217790370af9e",
+    "desktop/Tests/BootRecoveryProductionTests.swift": "c92c246dbf3101539ca31370b4e62ae4276920b52a3cc9d1bf6f871f700eb50b",
+    "desktop/test_recovery_worker.sh": "3aecaf4970ee73206020a79aa83605debc4d8a320dda043dbd79381dbc0c6236",
+    "desktop/RECOVERY_WORKER.md": "edf082fd00d29a8fe244eff50f4f755e16aef0f54523adf2badfe5e98c4d1866",
+    "artifacts/driverkit-stage214-worker-tests.log": "3c8a5423e7df3c9ed734f9535f48d28fe4f536ac470ad351863200310593d114",
+    "artifacts/driverkit-stage214-control-tests.log": "019a14385c62d0fd88913aeaf417666209a3fb57e7f3900069b938fcc7ea76ed",
+    "artifacts/driverkit-stage214-activation-tests.log": "be52c4dc1badac3576bd156487dd29883d19e9d575f90283a0e8121a7ca2f864",
+    "artifacts/driverkit-stage214-connection-tests.log": "615446dccc060a1d522b66cde249c34e40bc6ff55a8c144fe4459124a30ca24a",
+    "artifacts/driverkit-stage214-transaction-tests.log": "fe24d61dc3c0823a67f6a635e19474f67bfeb8e0428218353bc61cfd21446138",
+    "artifacts/driverkit-stage214-store-tests.log": "3b9e8ef9781d4c631689d13c1a1fb110dc37aa39f594a4ccdc4c28d155728613",
+    "artifacts/driverkit-stage214-desktop-build.log": "7103339f8eed274531317812805364464648c89bc9b9ca29f5d3b6d6b1102765",
+    "artifacts/driverkit-stage214-desktop-bundle.log": "9cb483fd3739db2602d4c5bf672f4af954dc6dad82b36e8642b034af58f11c11",
+    "artifacts/driverkit-stage214-ArcherControl": "e97787fae95dafb02a3ce3a24dd721558b7021cf5e6d7c4f11ccc2c7b1b0006f"
+  }
+}
