@@ -8,6 +8,8 @@
 	<string>local.archer.control.driver</string>
 	<key>CFBundleName</key>
 	<string>ArcherUSB</string>
+	<key>OSBundleUsageDescription</key>
+	<string>Permite que Archer Control gestione el adaptador USB Archer.</string>
 	<key>CFBundlePackageType</key>
 	<string>DEXT</string>
 	<key>CFBundleShortVersionString</key>
